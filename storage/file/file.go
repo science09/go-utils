@@ -66,6 +66,44 @@ func (s MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.F
 }
 
 func (s MethodBackendFile) CopyFile(src string, dst string) error {
+	if !s.IsValidSchema(src) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	if !s.IsValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcFile, err := comm.GetSchemaFile(src)
+	if err != nil {
+		return err
+	}
+
+	dstFile, err := comm.GetSchemaFile(dst)
+	if err != nil {
+		return err
+	}
+
+	if s.IsFileExist(dstFile) {
+		return comm.ErrTypeDstFileExist
+	}
+
+	info, err := os.Stat(srcFile)
+	if err != nil {
+		return err
+	}
+
+	input, err := ioutil.ReadFile(srcFile)
+	if err != nil {
+		return fmt.Errorf("%v", err)
+	}
+
+	// perm按srcFile原样复制
+	err = ioutil.WriteFile(dstFile, input, info.Mode())
+	if err != nil {
+		return fmt.Errorf("%v", err)
+	}
+
 	return nil
 }
 

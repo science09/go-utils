@@ -3,14 +3,17 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"github.com/apulis/sdk/go-utils/storage"
 	"github.com/apulis/sdk/go-utils/storage/comm"
 )
 
+// ./test_move -src="FILE:///tmp/helloworld.txt" -dst="FILE:///data/helloworld.txt"
 func main() {
-	src := "FILE:///tmp/helloworld.txt"
-	dst := "FILE:///data/helloworld.txt"
+	var srcPathSchema = flag.String("src", "", "source file local path")
+	var dstPathSchema = flag.String("dst", "", "dst resource schema")
+	flag.Parse()
 
 	s, err := storage.New(comm.SCHEMA_TYPE_LOCALFILE)
 	if err != nil {
@@ -18,7 +21,7 @@ func main() {
 		return
 	}
 
-	err = s.Handler.MoveFile(src, dst)
+	err = s.Handler.MoveFile(*srcPathSchema, *dstPathSchema)
 	if err != nil {
 		fmt.Printf("MoveFile failed, err = %v\n", err)
 		return

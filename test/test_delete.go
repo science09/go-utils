@@ -3,13 +3,16 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"github.com/apulis/sdk/go-utils/storage"
 	"github.com/apulis/sdk/go-utils/storage/comm"
 )
 
+// ./test_delete -dst="FILE:///data/helloworld.txt"
 func main() {
-	dst := "FILE:///data/helloworld.txt"
+	var dstPathSchema = flag.String("dst", "", "dst resource schema")
+	flag.Parse()
 
 	s, err := storage.New(comm.SCHEMA_TYPE_LOCALFILE)
 	if err != nil {
@@ -17,13 +20,13 @@ func main() {
 		return
 	}
 
-	err = s.Handler.DeleteFile(dst)
+	err = s.Handler.DeleteFile(*dstPathSchema)
 	if err != nil {
 		fmt.Printf("DeleteFile failed, err = %v\n", err)
 		return
 	}
 
-	dstFile, err := comm.GetSchemaFile(dst)
+	dstFile, err := comm.GetSchemaFile(*dstPathSchema)
 	fmt.Printf("delete local file succ, dst file = %s\n", dstFile)
 	return
 }
