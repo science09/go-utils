@@ -11,22 +11,36 @@ import (
 
 // ./test_move -src="FILE:///tmp/helloworld.txt" -dst="FILE:///data/helloworld.txt"
 func main() {
-	var srcPathSchema = flag.String("src", "", "source file local path")
-	var dstPathSchema = flag.String("dst", "", "dst resource schema")
+	var srcPathWithSchema = flag.String("src", "", "source file local path")
+	var dstPathWithSchema = flag.String("dst", "", "dst resource schema")
 	flag.Parse()
 
-	s, err := storage.New(comm.SCHEMA_TYPE_LOCALFILE)
+	schemaType, err := comm.GetSchema(*dstPathWithSchema)
+	if err != nil {
+		fmt.Printf("get schema failed, err = %v\n", err)
+		return
+	}
+
+	s, err := storage.New(schemaType)
 	if err != nil {
 		fmt.Printf("create storage failed, err = %v\n", err)
 		return
 	}
 
-	err = s.Handler.MoveFile(*srcPathSchema, *dstPathSchema)
+	err = s.Handler.Init(comm.HandlerCfg{
+		Debug: false,
+	})
+	if err != nil {
+		fmt.Printf("init storage failed, err = %v\n", err)
+		return
+	}
+
+	err = s.Handler.MoveFile(*srcPathWithSchema, *dstPathWithSchema)
 	if err != nil {
 		fmt.Printf("MoveFile failed, err = %v\n", err)
 		return
 	}
 
-	fmt.Printf("move local file succ\n")
+	fmt.Printf("move file succ\n")
 	return
 }

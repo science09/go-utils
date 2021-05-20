@@ -4,24 +4,27 @@ package storage
 
 import (
 	"fmt"
+	"github.com/apulis/sdk/go-utils/storage/comm"
 	"github.com/apulis/sdk/go-utils/storage/file"
+	"github.com/apulis/sdk/go-utils/storage/s3"
 	"os"
 )
 
 var MethodBackendMap = map[string]Method{
-	"FILE": file.MethodBackendFile{},
+	"FILE": &file.MethodBackendFile{},
+	"S3":   &s3.MethodBackendS3{},
 }
 
 type Storage struct {
-	Schema string
-	Err error
+	Schema  string
+	Err     error
 	Handler Method
 }
 
 func New(schemaType string) (*Storage, error) {
 	s := &Storage{
 		Schema: "",
-		Err: nil,
+		Err:    nil,
 	}
 
 	_, ok := MethodBackendMap[schemaType]
@@ -35,6 +38,8 @@ func New(schemaType string) (*Storage, error) {
 
 // interface for storage
 type Method interface {
+	// 初始化
+	Init(cfg comm.HandlerCfg) error
 	/*
 	 * @Desc  store file from local to destination;
 	 *        destination may be local file or S3 on aws due to dst schema
@@ -43,6 +48,12 @@ type Method interface {
 	 * @Param perm          目标文件的权限
 	 */
 	StoreFile(localFilePath string, dst string, perm os.FileMode) error
+	/*
+	 * @Desc  获取文件到本地，从src获取到本地dst; src必须是带schema格式
+	 * @Param src 源文件
+	 * @Param dst 目标文件，本地文件
+	 */
+	GetFile(src string, dstLocalPath string, perm os.FileMode) error
 	/*
 	 * @Desc  移动文件，从src移动到dst; src, dst必须是带schema格式
 	 * @Param src 源文件
@@ -62,7 +73,7 @@ type Method interface {
 	DeleteFile(dst string) error
 	/*
 	 * @Desc  创建目录，dst是目录，必须是带schema格式
-	 * @Param dst 需要创建的目录；对于S3来说，
+	 * @Param dst 需要创建的目录；对于S3来说，此接口未实现，调用会报错
 	 */
 	Mkdir(dst string) error
 }

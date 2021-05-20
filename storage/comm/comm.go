@@ -8,15 +8,21 @@ import (
 	"strings"
 )
 
+type HandlerCfg struct {
+	Debug bool
+}
+
 const (
 	SCHEMA_TYPE_LOCALFILE = "FILE"
-	SCHEMA_TYPE_S3 = "S3"
+	SCHEMA_TYPE_S3        = "S3"
 )
 
 var (
-	ErrTypeInvalidSchema = errors.New("invalid storage schema")
-	ErrTypeDstFileExist = errors.New("dst file exist")
-	ErrTypeIsDir = errors.New("is directory")
+	ErrTypeInvalidSchema  = errors.New("invalid storage schema")
+	ErrTypeDstFileExist   = errors.New("dst file exist")
+	ErrTypeIsDir          = errors.New("is directory")
+	ErrTypeNotImplemented = errors.New("method is not implemented")
+	ErrGetS3Bucket        = errors.New("get s3 bucket failed")
 )
 
 func GetSchema(resource string) (string, error) {
@@ -34,4 +40,3 @@ func GetSchemaFile(resource string) (string, error) {
 	}
 	return parts[1], nil
 }
-

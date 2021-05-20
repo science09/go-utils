@@ -1,0 +1,228 @@
+// Copyright 2020 Apulis Technology Inc. All rights reserved.
+
+package s3
+
+import (
+	"context"
+	"fmt"
+	"github.com/apulis/sdk/go-utils/storage/comm"
+	_ "github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"io/ioutil"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type MethodBackendS3 struct {
+	Client *s3.Client
+	Cfg    comm.HandlerCfg
+}
+
+func (s *MethodBackendS3) IsValidSchema(resource string) bool {
+	schema, err := comm.GetSchema(resource)
+	if err != nil {
+		return false
+	}
+
+	return schema == comm.SCHEMA_TYPE_S3
+}
+
+func (s *MethodBackendS3) IsFileExist(localFile string) bool {
+	_, err := os.Stat(localFile)
+	if err == nil {
+		return true
+	}
+
+	return false
+}
+
+func (s *MethodBackendS3) GetBucket(resource string) (string, error) {
+	f, err := comm.GetSchemaFile(resource)
+	if err != nil {
+		return "", nil
+	}
+
+	parts := strings.Split(f, "/")
+	if len(parts) < 2 {
+		return "", comm.ErrGetS3Bucket
+	}
+
+	return parts[0], nil
+}
+
+func (s *MethodBackendS3) GetObject(resource string) (string, error) {
+	f, err := comm.GetSchemaFile(resource)
+	if err != nil {
+		return "", nil
+	}
+
+	parts := strings.Split(f, "/")
+	if len(parts) < 2 {
+		return "", comm.ErrGetS3Bucket
+	}
+
+	return parts[1], nil
+}
+
+func (s *MethodBackendS3) AutoCreateBucket(bucket string) error {
+	input := &s3.CreateBucketInput{
+		Bucket: &bucket,
+	}
+
+	result, err := s.Client.CreateBucket(context.TODO(), input)
+	if err != nil {
+		return nil
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("CreateBucket result = %+v", result)
+	}
+	return nil
+}
+
+func (s *MethodBackendS3) Init(cfg comm.HandlerCfg) error {
+	s.Cfg = cfg
+
+	// Load the Shared AWS Configuration (~/.aws/config)
+	// Load the Shared AWS Credentials (~/.aws/credentials)
+	s3config, err := config.LoadDefaultConfig(context.TODO())
+	if err != nil {
+		return err
+	}
+
+	s.Client = s3.NewFromConfig(s3config)
+	return nil
+}
+
+func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.FileMode) error {
+	if !s.IsValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	bucket, err := s.GetBucket(dst)
+	if err != nil {
+		return err
+	}
+
+	key := filepath.Base(localFilePath)
+
+	f, err := os.Open(localFilePath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	err = s.AutoCreateBucket(bucket)
+	if err != nil {
+		return err
+	}
+
+	input := &s3.PutObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+		Body:   f,
+	}
+
+	result, err := s.Client.PutObject(context.TODO(), input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("PubObject result = %+v", result)
+	}
+	return err
+}
+
+func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileMode) error {
+	if !s.IsValidSchema(src) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	if s.IsFileExist(dstLocalPath) {
+		return comm.ErrTypeDstFileExist
+	}
+
+	bucket, err := s.GetBucket(src)
+	if err != nil {
+		return err
+	}
+
+	key, err := s.GetObject(src)
+	if err != nil {
+		return err
+	}
+
+	input := &s3.GetObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+	}
+
+	result, err := s.Client.GetObject(context.TODO(), input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("GetObject result = %+v", result)
+	}
+
+	content, err := ioutil.ReadAll(result.Body)
+	if err != nil {
+		return err
+	}
+
+	err = ioutil.WriteFile(dstLocalPath, content, perm)
+	if err != nil {
+		return fmt.Errorf("%v", err)
+	}
+
+	return err
+}
+
+func (s *MethodBackendS3) CopyFile(src string, dst string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
+func (s *MethodBackendS3) MoveFile(src string, dst string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
+func (s *MethodBackendS3) DeleteFile(dst string) error {
+	if !s.IsValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	bucket, err := s.GetBucket(dst)
+	if err != nil {
+		return err
+	}
+
+	sf, err := comm.GetSchemaFile(dst)
+	if err != nil {
+		return err
+	}
+
+	key := filepath.Base(sf)
+
+	input := &s3.DeleteObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+	}
+
+	result, err := s.Client.DeleteObject(context.TODO(), input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("DeleteObject result = %+v", result)
+	}
+	return nil
+}
+
+func (s *MethodBackendS3) Mkdir(dst string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
