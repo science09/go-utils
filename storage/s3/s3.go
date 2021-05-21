@@ -9,6 +9,7 @@ import (
 	_ "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -119,6 +120,38 @@ func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileM
 	}
 
 	return err
+}
+
+func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
+	if !s.isValidSchema(src) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+
+	bucket, err := s.getBucket(src)
+	if err != nil {
+		return nil, err
+	}
+
+	key, err := s.getObject(src)
+	if err != nil {
+		return nil, err
+	}
+
+	input := &s3.GetObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+	}
+
+	result, err := s.Client.GetObject(context.TODO(), input)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("getObject result = %+v", result)
+	}
+
+	return result.Body, nil
 }
 
 func (s *MethodBackendS3) CopyFile(src string, dst string) error {

@@ -5,6 +5,7 @@ package file
 import (
 	"fmt"
 	"github.com/apulis/sdk/go-utils/storage/comm"
+	"io"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -77,6 +78,24 @@ func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.Fil
 	}
 
 	return nil
+}
+
+func (s *MethodBackendFile) OpenFile(src string) (io.ReadCloser, error) {
+	if !s.isValidSchema(src) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+
+	srcFile, err := comm.GetSchemaFile(src)
+	if err != nil {
+		return nil, err
+	}
+
+	f, err := os.Open(srcFile)
+	if err != nil {
+		return nil, err
+	}
+
+	return f, nil
 }
 
 func (s *MethodBackendFile) CopyFile(src string, dst string) error {

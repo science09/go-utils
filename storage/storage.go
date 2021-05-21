@@ -7,6 +7,7 @@ import (
 	"github.com/apulis/sdk/go-utils/storage/comm"
 	"github.com/apulis/sdk/go-utils/storage/file"
 	"github.com/apulis/sdk/go-utils/storage/s3"
+	"io"
 	"os"
 )
 
@@ -54,8 +55,11 @@ type Method interface {
 	 * @Param dst 目标文件，本地文件
 	 */
 	GetFile(src string, dstLocalPath string, perm os.FileMode) error
-
-	// GetFileReader(src string) io.Reader
+	/*
+	 * @Desc  打开文件，src必须是带schema格式，注意调用方拷贝完需要自行调用Close释放资源
+	 * @Param src 源文件
+	 */
+	OpenFile(src string) (io.ReadCloser, error)
 	/*
 	 * @Desc  移动文件，从src移动到dst; src, dst必须是带schema格式
 	 * @Param src 源文件

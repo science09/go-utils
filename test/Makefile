@@ -2,7 +2,7 @@
 
 all: build
 
-build: filestore filedelete filemove filecopy filemkdir fileget copydir movedir
+build: filestore filedelete filemove filecopy fileopen filemkdir fileget copydir movedir
 
 filestore:
 	go build -v test_store.go
@@ -19,6 +19,9 @@ filecopy:
 fileget:
 	go build -v test_get.go
 
+fileopen:
+	go build -v test_open.go
+
 filemkdir:
 	go build -v test_mkdir.go
 
@@ -29,4 +32,4 @@ movedir:
 	go build -v test_movedir.go
 
 clean:
-	rm -rf test_store test_delete test_move test_copy test_mkdir test_get test_copydir test_movedir
+	rm -rf test_store test_delete test_move test_copy test_mkdir test_get test_copydir test_movedir test_open
