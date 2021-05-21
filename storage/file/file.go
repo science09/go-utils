@@ -14,57 +14,13 @@ type MethodBackendFile struct {
 	Cfg comm.HandlerCfg
 }
 
-func (s *MethodBackendFile) IsValidSchema(resource string) bool {
-	schema, err := comm.GetSchema(resource)
-	if err != nil {
-		return false
-	}
-
-	return schema == comm.SCHEMA_TYPE_LOCALFILE
-}
-
-func (s *MethodBackendFile) IsFileExist(localFile string) bool {
-	_, err := os.Stat(localFile)
-	if err == nil {
-		return true
-	}
-
-	return false
-}
-
-func (s *MethodBackendFile) IsRegularFile(localFile string) bool {
-	return !s.IsDir(localFile)
-}
-
-func (s *MethodBackendFile) IsDir(localFile string) bool {
-	info, err := os.Stat(localFile)
-	if err != nil {
-		return false
-	}
-	return info.IsDir()
-}
-
-func (s *MethodBackendFile) AutoMkdir(dst string) error {
-	dstFilePath, err := comm.GetSchemaFile(dst)
-	if err != nil {
-		return err
-	}
-
-	dir := filepath.Dir(dstFilePath)
-	err = os.MkdirAll(dir, 0755)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 func (s *MethodBackendFile) Init(cfg comm.HandlerCfg) error {
 	s.Cfg = cfg
 	return nil
 }
 
 func (s *MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.FileMode) error {
-	if !s.IsValidSchema(dst) {
+	if !s.isValidSchema(dst) {
 		return comm.ErrTypeInvalidSchema
 	}
 
@@ -73,11 +29,11 @@ func (s *MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.
 		return err
 	}
 
-	if s.IsFileExist(dstFile) {
+	if s.isFileExist(dstFile) {
 		return comm.ErrTypeDstFileExist
 	}
 
-	err = s.AutoMkdir(dst)
+	err = s.autoMkdir(dst)
 	if err != nil {
 		return err
 	}
@@ -96,7 +52,7 @@ func (s *MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.
 }
 
 func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.FileMode) error {
-	if !s.IsValidSchema(src) {
+	if !s.isValidSchema(src) {
 		return comm.ErrTypeInvalidSchema
 	}
 
@@ -106,7 +62,7 @@ func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.Fil
 	}
 
 	// 判断目标文件，避免被覆盖
-	if s.IsFileExist(dstLocalPath) {
+	if s.isFileExist(dstLocalPath) {
 		return comm.ErrTypeDstFileExist
 	}
 
@@ -124,11 +80,7 @@ func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.Fil
 }
 
 func (s *MethodBackendFile) CopyFile(src string, dst string) error {
-	if !s.IsValidSchema(src) {
-		return comm.ErrTypeInvalidSchema
-	}
-
-	if !s.IsValidSchema(dst) {
+	if !s.isValidSchema(src) || !s.isValidSchema(dst) {
 		return comm.ErrTypeInvalidSchema
 	}
 
@@ -142,7 +94,7 @@ func (s *MethodBackendFile) CopyFile(src string, dst string) error {
 		return err
 	}
 
-	if s.IsFileExist(dstFile) {
+	if s.isFileExist(dstFile) {
 		return comm.ErrTypeDstFileExist
 	}
 
@@ -166,11 +118,7 @@ func (s *MethodBackendFile) CopyFile(src string, dst string) error {
 }
 
 func (s *MethodBackendFile) MoveFile(src string, dst string) error {
-	if !s.IsValidSchema(src) {
-		return comm.ErrTypeInvalidSchema
-	}
-
-	if !s.IsValidSchema(dst) {
+	if !s.isValidSchema(src) || !s.isValidSchema(dst) {
 		return comm.ErrTypeInvalidSchema
 	}
 
@@ -184,7 +132,7 @@ func (s *MethodBackendFile) MoveFile(src string, dst string) error {
 		return err
 	}
 
-	if s.IsFileExist(dstFile) {
+	if s.isFileExist(dstFile) {
 		return comm.ErrTypeDstFileExist
 	}
 
@@ -197,7 +145,7 @@ func (s *MethodBackendFile) MoveFile(src string, dst string) error {
 }
 
 func (s *MethodBackendFile) DeleteFile(dst string) error {
-	if !s.IsValidSchema(dst) {
+	if !s.isValidSchema(dst) {
 		return comm.ErrTypeInvalidSchema
 	}
 
@@ -206,11 +154,57 @@ func (s *MethodBackendFile) DeleteFile(dst string) error {
 		return err
 	}
 
-	if s.IsDir(dstFile) {
+	if comm.IsDir(dstFile) {
 		return comm.ErrTypeIsDir
 	}
 
 	err = os.Remove(dstFile)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) CopyDir(srcDir string, dstDir string) error {
+	if !s.isValidSchema(srcDir) || !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcDirLocal, err := comm.GetSchemaFile(srcDir)
+	if err != nil {
+		return err
+	}
+
+	dstDirLocal, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	err = comm.CopyDirectory(srcDirLocal, dstDirLocal)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) MoveDir(srcDir string, dstDir string) error {
+	if !s.isValidSchema(srcDir) || !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcDirLocal, err := comm.GetSchemaFile(srcDir)
+	if err != nil {
+		return err
+	}
+
+	dstDirLocal, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	err = comm.MoveDirectory(srcDirLocal, dstDirLocal)
 	if err != nil {
 		return err
 	}
@@ -225,6 +219,48 @@ func (s *MethodBackendFile) Mkdir(dst string) error {
 	}
 
 	err = os.MkdirAll(dstDirPath, 0755)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// internal function
+func (s *MethodBackendFile) isValidSchema(resource string) bool {
+	schema, err := comm.GetSchema(resource)
+	if err != nil {
+		return false
+	}
+
+	return schema == comm.SCHEMA_TYPE_LOCALFILE
+}
+
+func (s *MethodBackendFile) isFileExist(localFile string) bool {
+	_, err := os.Stat(localFile)
+	if err == nil {
+		return true
+	}
+
+	return false
+}
+
+func (s *MethodBackendFile) isRegularFile(localFile string) bool {
+	info, err := os.Stat(localFile)
+	if err != nil {
+		return false
+	}
+
+	return info.Mode().IsRegular()
+}
+
+func (s *MethodBackendFile) autoMkdir(dst string) error {
+	dstFilePath, err := comm.GetSchemaFile(dst)
+	if err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(dstFilePath)
+	err = os.MkdirAll(dir, 0755)
 	if err != nil {
 		return err
 	}

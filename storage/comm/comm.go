@@ -5,6 +5,7 @@ package comm
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -19,6 +20,8 @@ const (
 
 var (
 	ErrTypeInvalidSchema  = errors.New("invalid storage schema")
+	ErrTypeInvalidDir     = errors.New("invalid storage dir")
+	ErrTypeInvalidParam   = errors.New("invalid param")
 	ErrTypeDstFileExist   = errors.New("dst file exist")
 	ErrTypeIsDir          = errors.New("is directory")
 	ErrTypeNotImplemented = errors.New("method is not implemented")
@@ -39,4 +42,12 @@ func GetSchemaFile(resource string) (string, error) {
 		return "", fmt.Errorf("invalid resource path = [%s]", resource)
 	}
 	return parts[1], nil
+}
+
+func IsDir(localFile string) bool {
+	info, err := os.Stat(localFile)
+	if err != nil {
+		return false
+	}
+	return info.IsDir()
 }
