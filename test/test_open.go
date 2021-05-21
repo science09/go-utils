@@ -43,6 +43,7 @@ func main() {
 		fmt.Printf("OpenFile failed, err = %v\n", err)
 		return
 	}
+	defer f.Close()
 
 	reader := bufio.NewReader(f)
 	content, err := ioutil.ReadAll(reader)
