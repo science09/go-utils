@@ -9,8 +9,8 @@ import (
 	"github.com/apulis/sdk/go-utils/storage/comm"
 )
 
-// ./test_get -src="FILE:///tmp/helloworld.txt" -dst="/data/helloworld.txt"
-// ./test_get -src="S3://kefeng-test/helloworld.txt" -dst="/data/helloworld.txt"
+// ./test_get -src="FILE:///data1/123/helloworld.txt" -dst="/data/helloworld.txt"
+// ./test_get -src="S3://kefeng-test/123/helloworld.txt" -dst="/data/helloworld.txt"
 func main() {
 	var srcPathWithSchema = flag.String("src", "", "source file local path")
 	var dstLocalPath = flag.String("dst", "", "dst resource schema")

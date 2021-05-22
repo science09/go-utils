@@ -9,6 +9,7 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 type MethodBackendFile struct {
@@ -117,6 +118,11 @@ func (s *MethodBackendFile) CopyFile(src string, dst string) error {
 		return comm.ErrTypeDstFileExist
 	}
 
+	err = s.autoMkdir(dst)
+	if err != nil {
+		return err
+	}
+
 	info, err := os.Stat(srcFile)
 	if err != nil {
 		return err
@@ -153,6 +159,11 @@ func (s *MethodBackendFile) MoveFile(src string, dst string) error {
 
 	if s.isFileExist(dstFile) {
 		return comm.ErrTypeDstFileExist
+	}
+
+	err = s.autoMkdir(dst)
+	if err != nil {
+		return err
 	}
 
 	err = os.Rename(srcFile, dstFile)
@@ -242,6 +253,23 @@ func (s *MethodBackendFile) Mkdir(dst string) error {
 		return err
 	}
 	return nil
+}
+
+func (s *MethodBackendFile) DeleteDir(dstDir string, force bool) error {
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	if !comm.IsDir(dstDirPath) {
+		return comm.ErrTypeInvalidDir
+	}
+
+	if force {
+		return os.RemoveAll(dstDirPath)
+	} else {
+		return syscall.Rmdir(dstDirPath)
+	}
 }
 
 // internal function

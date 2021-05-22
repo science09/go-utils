@@ -40,6 +40,6 @@ func main() {
 		return
 	}
 
-	fmt.Printf("mkdir succ, dst = %s\n", dstPathWithSchema)
+	fmt.Printf("mkdir succ, dst = %s\n", *dstPathWithSchema)
 	return
 }

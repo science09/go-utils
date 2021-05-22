@@ -85,13 +85,19 @@ type Method interface {
 	CopyDir(srcDir string, dstDir string) error
 	/*
 	 * @Desc  移动文件夹，从src移动到dst; src, dst必须是带schema格式
-	 * @Param src 源文件夹
-	 * @Param dst 目标文件夹
+	 * @Param srcDir 源文件夹
+	 * @Param dstDir 目标文件夹
 	 */
 	MoveDir(srcDir string, dstDir string) error
 	/*
-	 * @Desc  创建目录，dst是目录，必须是带schema格式
-	 * @Param dst 需要创建的目录；对于S3来说，此接口未实现，调用会报错
+	 * @Desc  删除目录
+	 * @Param srcDir 需要删除的目录，必须是带schema格式
+	 * @Param force  true: 强制删除目录内的内容 false: 只删除目录本身，如内有文件则报错
 	 */
-	Mkdir(dst string) error
+	DeleteDir(dstDir string, force bool) error
+	/*
+	 * @Desc  创建目录
+	 * @Param dst 需要删除的目录，必须是带schema格式
+	 */
+	Mkdir(dstDir string) error
 }

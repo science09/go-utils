@@ -12,7 +12,6 @@ import (
 	"io"
 	"io/ioutil"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -45,7 +44,10 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 		return err
 	}
 
-	key := filepath.Base(localFilePath)
+	key, err := s.getObject(dst)
+	if err != nil {
+		return err
+	}
 
 	f, err := os.Open(localFilePath)
 	if err != nil {
@@ -155,11 +157,49 @@ func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
 }
 
 func (s *MethodBackendS3) CopyFile(src string, dst string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	if !s.isValidSchema(src) || !s.isValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcObjWithBucket, err := comm.GetSchemaFile(src)
+	if err != nil {
+		return err
+	}
+
+	dstBucket, err := s.getBucket(dst)
+	if err != nil {
+		return err
+	}
+
+	dstObject, err := s.getObject(dst)
+	if err != nil {
+		return err
+	}
+
+	input := &s3.CopyObjectInput{
+		Bucket:     &dstBucket,
+		Key:        &dstObject,
+		CopySource: &srcObjWithBucket,
+	}
+
+	result, err := s.Client.CopyObject(context.TODO(), input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("copyObject result = %+v", result)
+	}
+	return nil
 }
 
 func (s *MethodBackendS3) MoveFile(src string, dst string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	err := s.CopyFile(src, dst)
+	if err != nil {
+		return err
+	}
+	_ = s.DeleteFile(src)
+	return nil
 }
 
 func (s *MethodBackendS3) DeleteFile(dst string) error {
@@ -172,16 +212,14 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 		return err
 	}
 
-	sf, err := comm.GetSchemaFile(dst)
+	object, err := s.getObject(dst)
 	if err != nil {
 		return err
 	}
 
-	key := filepath.Base(sf)
-
 	input := &s3.DeleteObjectInput{
 		Bucket: &bucket,
-		Key:    &key,
+		Key:    &object,
 	}
 
 	result, err := s.Client.DeleteObject(context.TODO(), input)
@@ -203,7 +241,12 @@ func (s *MethodBackendS3) MoveDir(srcDir string, dstDir string) error {
 	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
 }
 
-func (s *MethodBackendS3) Mkdir(dst string) error {
+// 对S3来说，无需创建目录
+func (s *MethodBackendS3) Mkdir(dstDir string) error {
+	return nil
+}
+
+func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
 }
 
@@ -246,11 +289,10 @@ func (s *MethodBackendS3) getObject(resource string) (string, error) {
 		return "", nil
 	}
 
-	parts := strings.Split(f, "/")
+	parts := strings.SplitN(f, "/", 2)
 	if len(parts) < 2 {
 		return "", comm.ErrGetS3Bucket
 	}
-
 	return parts[1], nil
 }
 

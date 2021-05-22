@@ -18,6 +18,10 @@ const (
 	SCHEMA_TYPE_S3        = "S3"
 )
 
+const (
+	SLASH = "/"
+)
+
 var (
 	ErrTypeInvalidSchema  = errors.New("invalid storage schema")
 	ErrTypeInvalidDir     = errors.New("invalid storage dir")

@@ -10,7 +10,7 @@ import (
 )
 
 // ./test_delete -dst="FILE:///data/helloworld.txt"
-// ./test_delete -dst="S3://kefeng-test/helloworld.txt"
+// ./test_delete -dst="S3://kefeng-test/321/helloworld.txt"
 func main() {
 	var dstPathWithSchema = flag.String("dst", "", "dst resource schema")
 	flag.Parse()
