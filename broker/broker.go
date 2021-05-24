@@ -1,11 +1,6 @@
 // Package broker is an interface used for asynchronous messaging
 package broker
 
-import (
-	kafka2 "github.com/apulis/sdk/go-utils/broker/kafka"
-	rabbitmq2 "github.com/apulis/sdk/go-utils/broker/rabbitmq"
-)
-
 // Broker is an interface used for asynchronous messaging.
 type Broker interface {
 	Init(...Option) error
@@ -42,11 +37,3 @@ type Subscriber interface {
 	Topic() string
 	Unsubscribe() error
 }
-
-var (
-	// DefaultBrokers define default brokers
-	DefaultBrokers = map[string]func(...Option) Broker {
-		"rabbitmq": rabbitmq2.NewBroker,
-		"kafka":    kafka2.NewBroker,
-	}
-)
