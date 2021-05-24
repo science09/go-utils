@@ -19,7 +19,8 @@ const (
 )
 
 const (
-	SLASH = "/"
+	REMOTE_RESOURCE_SCHEMA_IDENTITY = "://"
+	SLASH                           = "/"
 )
 
 var (
@@ -32,8 +33,12 @@ var (
 	ErrGetS3Bucket        = errors.New("get s3 bucket failed")
 )
 
+func IsRemoteResource(resource string) bool {
+	return strings.Contains(resource, REMOTE_RESOURCE_SCHEMA_IDENTITY)
+}
+
 func GetSchema(resource string) (string, error) {
-	parts := strings.Split(resource, "://")
+	parts := strings.Split(resource, REMOTE_RESOURCE_SCHEMA_IDENTITY)
 	if len(parts) != 2 {
 		return "", fmt.Errorf("invalid resource path = [%s]", resource)
 	}

@@ -52,7 +52,8 @@ type Method interface {
 	/*
 	 * @Desc  获取文件到本地，从src获取到本地dst; src必须是带schema格式
 	 * @Param src 源文件
-	 * @Param dst 目标文件，本地文件
+	 * @Param dstLocalPath 目标文件，本地文件
+	 * @Param perm 目标文件权限
 	 */
 	GetFile(src string, dstLocalPath string, perm os.FileMode) error
 	/*
@@ -79,16 +80,40 @@ type Method interface {
 	DeleteFile(dst string) error
 	/*
 	 * @Desc  拷贝文件夹，从src拷贝到dst; src, dst必须是带schema格式
-	 * @Param src 源文件夹
-	 * @Param dst 目标文件夹
+	 * @Param srcDir 源文件夹
+	 * @Param dstDir 目标文件夹
 	 */
 	CopyDir(srcDir string, dstDir string) error
+	/*
+	 * @Desc  拷贝本地文件夹到dst; dst必须是带schema格式
+	 * @Param srcDirLocal 本地源文件夹
+	 * @Param dstDir 目标文件夹
+	 */
+	CopyFromLocalDir(srcDirLocal string, dstDir string) error
+	/*
+	 * @Desc  拷贝src文件夹到本地dst; src必须是带schema格式
+	 * @Param srcDir 源文件夹
+	 * @Param dstDirLocal 本地目标文件夹
+	 */
+	CopyFromRemoteDir(srcDir string, dstDirLocal string) error
 	/*
 	 * @Desc  移动文件夹，从src移动到dst; src, dst必须是带schema格式
 	 * @Param srcDir 源文件夹
 	 * @Param dstDir 目标文件夹
 	 */
 	MoveDir(srcDir string, dstDir string) error
+	/*
+	 * @Desc  移动本地文件夹到dst; dst必须是带schema格式
+	 * @Param srcDirLocal 本地源文件夹
+	 * @Param dstDir 目标文件夹
+	 */
+	MoveFromLocalDir(srcDirLocal string, dstDir string) error
+	/*
+	 * @Desc  移动src文件夹到本地dst; src必须是带schema格式
+	 * @Param srcDir 源文件夹
+	 * @Param dstDirLocal 本地目标文件夹
+	 */
+	MoveFromRemoteDir(srcDir string, dstDirLocal string) error
 	/*
 	 * @Desc  删除目录
 	 * @Param srcDir 需要删除的目录，必须是带schema格式

@@ -211,6 +211,57 @@ func (s *MethodBackendFile) CopyDir(srcDir string, dstDir string) error {
 		return err
 	}
 
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+
+	err = comm.CopyDirectory(srcDirLocal, dstDirLocal)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
+	if !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	dstDirLocal, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+
+	err = comm.CopyDirectory(srcDirLocal, dstDirLocal)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) CopyFromRemoteDir(srcDir string, dstDirLocal string) error {
+	if !s.isValidSchema(srcDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcDirLocal, err := comm.GetSchemaFile(srcDir)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+
 	err = comm.CopyDirectory(srcDirLocal, dstDirLocal)
 	if err != nil {
 		return err
@@ -230,6 +281,57 @@ func (s *MethodBackendFile) MoveDir(srcDir string, dstDir string) error {
 	}
 
 	dstDirLocal, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+
+	err = comm.MoveDirectory(srcDirLocal, dstDirLocal)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) MoveFromLocalDir(srcDirLocal string, dstDir string) error {
+	if !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	dstDirLocal, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+
+	err = comm.MoveDirectory(srcDirLocal, dstDirLocal)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MethodBackendFile) MoveFromRemoteDir(srcDir string, dstDirLocal string) error {
+	if !s.isValidSchema(srcDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	srcDirLocal, err := comm.GetSchemaFile(srcDir)
+	if err != nil {
+		return err
+	}
+
+	err = os.MkdirAll(dstDirLocal, 0755)
 	if err != nil {
 		return err
 	}

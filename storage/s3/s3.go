@@ -237,7 +237,23 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
 }
 
+func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
+func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
 func (s *MethodBackendS3) MoveDir(srcDir string, dstDir string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
+func (s *MethodBackendS3) MoveFromLocalDir(srcDirLocal string, dstDir string) error {
+	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+}
+
+func (s *MethodBackendS3) MoveFromRemoteDir(srcDir string, dstDirLocal string) error {
 	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
 }
 

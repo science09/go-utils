@@ -10,15 +10,36 @@ import (
 )
 
 // ./test_movedir -src="FILE:///data1/test1" -dst="FILE:///data1/test2"
+// ./test_movedir -src="/data1/test1" -dst="FILE:///data1/test2"
+// ./test_movedir -src="FILE:///data1/test1" -dst="/data1/test2"
 func main() {
 	var srcDir = flag.String("src", "", "source path")
 	var dstDir = flag.String("dst", "", "dst path")
 	flag.Parse()
 
-	schemaType, err := comm.GetSchema(*srcDir)
-	if err != nil {
-		fmt.Printf("get schema failed, err = %v\n", err)
-		return
+	var err error
+	var schemaType string
+	srcRemote := false
+	dstRemote := false
+
+	if comm.IsRemoteResource(*srcDir) {
+		schemaType, err = comm.GetSchema(*srcDir)
+		if err != nil {
+			fmt.Printf("get schema failed, err = %v\n", err)
+			return
+		}
+		srcRemote = true
+		fmt.Printf("src is remote = %s\n", *srcDir)
+	}
+
+	if comm.IsRemoteResource(*dstDir) {
+		schemaType, err = comm.GetSchema(*dstDir)
+		if err != nil {
+			fmt.Printf("get schema failed, err = %v\n", err)
+			return
+		}
+		dstRemote = true
+		fmt.Printf("dst is remote = %s\n", *dstDir)
 	}
 
 	s, err := storage.New(schemaType)
@@ -36,9 +57,17 @@ func main() {
 	}
 
 	fmt.Printf("src dir = %s, dst dir = %s\n", *srcDir, *dstDir)
-	err = s.Handler.MoveDir(*srcDir, *dstDir)
-	if err != nil {
-		fmt.Printf("move dir failed, err = %v\n", err)
+	if srcRemote && dstRemote {
+		fmt.Printf("MoveDir\n")
+		err = s.Handler.MoveDir(*srcDir, *dstDir)
+	} else if !srcRemote && dstRemote {
+		fmt.Printf("MoveFromLocalDir\n")
+		err = s.Handler.MoveFromLocalDir(*srcDir, *dstDir)
+	} else if srcRemote && !dstRemote {
+		fmt.Printf("MoveFromRemoteDir\n")
+		err = s.Handler.MoveFromRemoteDir(*srcDir, *dstDir)
+	} else {
+		fmt.Printf("Invalid\n")
 		return
 	}
 
