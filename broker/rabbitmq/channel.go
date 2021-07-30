@@ -2,6 +2,7 @@ package rabbitmq
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/streadway/amqp"
@@ -11,6 +12,7 @@ type rabbitMQChannel struct {
 	uuid       string
 	connection *amqp.Connection
 	channel    *amqp.Channel
+	confirms   chan amqp.Confirmation
 }
 
 func newRabbitChannel(conn *amqp.Connection, prefetchCount int, prefetchGlobal bool) (*rabbitMQChannel, error) {
@@ -39,6 +41,11 @@ func (r *rabbitMQChannel) Connect(prefetchCount int, prefetchGlobal bool) error 
 	if err != nil {
 		return err
 	}
+	err = r.channel.Confirm(false)
+	if err != nil {
+		return err
+	}
+	r.confirms = r.channel.NotifyPublish(make(chan amqp.Confirmation, 1))
 	return nil
 }
 
@@ -53,7 +60,14 @@ func (r *rabbitMQChannel) Publish(exchange, key string, message amqp.Publishing)
 	if r.channel == nil {
 		return errors.New("channel is nil")
 	}
-	return r.channel.Publish(exchange, key, false, false, message)
+	if err := r.channel.Publish(exchange, key, false, false, message); err != nil {
+		return err
+	}
+	if confirmed := <-r.confirms; confirmed.Ack {
+		return nil
+	} else {
+		return fmt.Errorf("failed delivery of delivery tag: %d", confirmed.DeliveryTag)
+	}
 }
 
 func (r *rabbitMQChannel) DeclareExchange(exchange string) error {
