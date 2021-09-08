@@ -2,6 +2,7 @@ package logging
 
 import (
 	"github.com/rs/zerolog"
+	"io"
 	"os"
 )
 
@@ -14,6 +15,10 @@ func init() {
 	zerolog.TimeFieldFormat = timeFormat
 
 	logger = zerolog.New(os.Stdout).With().Timestamp().Logger()
+}
+
+func SetOutput(w io.Writer) {
+	logger = zerolog.New(w).With().Timestamp().Logger()
 }
 
 func Debug() *zerolog.Event {
