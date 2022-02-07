@@ -25,6 +25,10 @@ func I18nStruct(s interface{}, tagName string, fn func(string) string) interface
 				continue
 			}
 			sType.Field(i).SetString(fn(f.String()))
+		case reflect.Slice:
+			for idx := 0; idx < f.Len(); idx++ {
+				I18nStruct(f.Index(idx).Addr().Interface(), tagName, fn)
+			}
 		case reflect.Struct:
 			I18nStruct(f.Addr().Interface(), tagName, fn)
 		}
