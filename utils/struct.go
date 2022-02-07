@@ -14,7 +14,7 @@ package utils
 
 import "reflect"
 
-func I18nStruct(s interface{}, tagName string, fn func(string) string) interface{} {
+func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) string) interface{} {
 	sType := reflect.ValueOf(s).Elem()
 	for i := 0; i < sType.NumField(); i++ {
 		f := sType.Field(i)
@@ -24,13 +24,13 @@ func I18nStruct(s interface{}, tagName string, fn func(string) string) interface
 			if sType.Type().Field(i).Tag.Get("json") != tagName {
 				continue
 			}
-			sType.Field(i).SetString(fn(f.String()))
+			sType.Field(i).SetString(fn(desTag))
 		case reflect.Slice:
 			for idx := 0; idx < f.Len(); idx++ {
-				I18nStruct(f.Index(idx).Addr().Interface(), tagName, fn)
+				I18nStruct(f.Index(idx).Addr().Interface(), tagName, desTag,fn)
 			}
 		case reflect.Struct:
-			I18nStruct(f.Addr().Interface(), tagName, fn)
+			I18nStruct(f.Addr().Interface(), tagName, desTag,fn)
 		}
 	}
 
