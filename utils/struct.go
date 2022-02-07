@@ -32,9 +32,9 @@ func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) str
 				logging.Debug().Str("eachFieldValue", sType.Type().Field(j).Tag.Get("json")).Msg("checking each desTag")
 				if sType.Type().Field(j).Tag.Get("json") == desTag {
 					logging.Debug().Str("desTag", sType.Type().Field(j).Tag.Get("json")).Msg("checking desTag")
-					value := reflect.ValueOf(sType.Field(j).Interface())
-					logging.Debug().Str("value", value.String()).Msg("checking desTag value")
-					sType.Field(j).SetString(value.String())
+					action := reflect.ValueOf(sType.Field(i).Interface())
+					logging.Debug().Str("value", action.String()).Msg("checking desTag value")
+					sType.Field(j).SetString(fn(action.String()))
 				}
 			}
 		case reflect.Slice:
