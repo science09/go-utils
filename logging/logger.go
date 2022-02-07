@@ -30,8 +30,9 @@ func init() {
 	logger = zerolog.New(os.Stdout).With().Timestamp().Logger()
 }
 
-func SetOutput(w io.Writer) {
+func SetOutput(w io.Writer) zerolog.Logger {
 	logger = zerolog.New(w).With().Timestamp().Logger()
+	return logger
 }
 
 func Debug() *zerolog.Event {

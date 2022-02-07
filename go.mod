@@ -14,6 +14,7 @@ require (
 	github.com/eapache/go-xerial-snappy v0.0.0-20180814174437-776d5712da21 // indirect
 	github.com/eapache/queue v1.1.0 // indirect
 	github.com/frankban/quicktest v1.13.0 // indirect
+	github.com/gin-gonic/gin v1.7.4
 	github.com/golang/protobuf v1.4.2
 	github.com/golang/snappy v0.0.3 // indirect
 	github.com/google/uuid v1.1.1
