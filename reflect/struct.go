@@ -10,7 +10,7 @@
  *
  */
 
-package utils
+package reflect
 
 import "reflect"
 
