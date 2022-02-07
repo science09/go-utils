@@ -1,4 +1,11 @@
-// Copyright 2020 Apulis Technology Inc. All rights reserved.
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 
 package main
 

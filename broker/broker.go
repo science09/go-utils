@@ -1,4 +1,12 @@
-// Package broker is an interface used for asynchronous messaging
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
+
 package broker
 
 // Broker is an interface used for asynchronous messaging.
