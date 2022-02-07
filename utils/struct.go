@@ -12,7 +12,11 @@
 
 package utils
 
-import "reflect"
+import (
+	"reflect"
+
+	"github.com/apulis/sdk/go-utils/logging"
+)
 
 func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) string) interface{} {
 	sType := reflect.ValueOf(s).Elem()
@@ -25,8 +29,11 @@ func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) str
 				continue
 			}
 			for j := 0; j < sType.NumField(); j++ {
+				logging.Debug().Str("eachFieldValue", sType.Type().Field(j).Tag.Get("json")).Msg("checking each desTag")
 				if sType.Type().Field(j).Tag.Get("json") == desTag {
+					logging.Debug().Str("desTag", sType.Type().Field(j).Tag.Get("json")).Msg("checking desTag")
 					value := reflect.ValueOf(sType.Field(j).Interface())
+					logging.Debug().Str("value", value.String()).Msg("checking desTag value")
 					sType.Field(j).SetString(value.String())
 				}
 			}
