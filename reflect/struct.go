@@ -24,7 +24,12 @@ func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) str
 			if sType.Type().Field(i).Tag.Get("json") != tagName {
 				continue
 			}
-			sType.Field(i).SetString(fn(desTag))
+			for j := 0; j < sType.NumField(); j++ {
+				if sType.Type().Field(j).Tag.Get("json") == desTag {
+					action := reflect.ValueOf(sType.Field(i).Interface())
+					sType.Field(j).SetString(fn(action.String()))
+				}
+			}
 		case reflect.Slice:
 			for idx := 0; idx < f.Len(); idx++ {
 				I18nStruct(f.Index(idx).Addr().Interface(), tagName, desTag,fn)
@@ -33,6 +38,6 @@ func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) str
 			I18nStruct(f.Addr().Interface(), tagName, desTag,fn)
 		}
 	}
-
 	return s
 }
+ 
