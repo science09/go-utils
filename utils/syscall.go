@@ -73,7 +73,7 @@ func CopyFile(src, dst string) error {
 	}
 	destination, err := os.Create(dst)
 	if err != nil {
-		logging.Error(err).Send()
+		logging.Error(err).Str("dst", dst).Send()
 		return err
 	}
 	defer destination.Close()
