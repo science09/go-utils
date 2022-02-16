@@ -17,6 +17,7 @@ func TestFileObject(t *testing.T) {
 		panic(err)
 	}
 	printFile(*child)
+	child.CopySelf("/root/apulis/tmp", "/root/apulis/tmp1")
 }
 func printFile(fileObj FileObject) {
 	fmt.Println(fileObj.Subpath, " ", fileObj.Name, " ", fileObj.IsDir)
