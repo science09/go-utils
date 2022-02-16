@@ -67,13 +67,13 @@ func (receiver *FileObject) CopySelf(sourceRootPath string, targetRootPath strin
 			return err
 		}
 		if isDir {
-			err = CopyDir(sourceRootPath, targertPath)
+			err = CopyDir(sourcePath, targertPath)
 			if err != nil {
 				logging.Error(err).Send()
 				return err
 			}
 		} else {
-			err = CopyFile(sourceRootPath, targertPath)
+			err = CopyFile(sourcePath, targertPath)
 			if err != nil {
 				logging.Error(err).Send()
 				return err
