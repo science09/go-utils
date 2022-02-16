@@ -3,27 +3,31 @@ package utils
 import (
 	"fmt"
 	"io"
+	"io/ioutil"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 )
 
-func Umask(mask int) (oldmask int) {
-	return 0
-}
-
 func FileExists(path string) bool {
 
-	return true
+	if _, err := os.Stat(path); err == nil {
+		return true
+
+	} else {
+		return false
+	}
 }
+
 func FileSize(path string) int64 {
 	fi, err := os.Stat(path)
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	return fi.Size()
 }
-
 func FileIsDir(path string) (bool, error) {
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -106,5 +110,56 @@ func StringToInt(s string) (int, error) {
 // Symlinks are ignored and skipped.
 func CopyDir(src string, dst string) (err error) {
 
-	return nil
+	src = filepath.Clean(src)
+	dst = filepath.Clean(dst)
+
+	si, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !si.IsDir() {
+		return fmt.Errorf("source is not a directory")
+	}
+
+	_, err = os.Stat(dst)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err == nil {
+		return fmt.Errorf("destination already exists")
+	}
+
+	err = os.MkdirAll(dst, si.Mode())
+	if err != nil {
+		return err
+	}
+
+	entries, err := ioutil.ReadDir(src)
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range entries {
+		srcPath := filepath.Join(src, entry.Name())
+		dstPath := filepath.Join(dst, entry.Name())
+
+		if entry.IsDir() {
+			err = CopyDir(srcPath, dstPath)
+			if err != nil {
+				return err
+			}
+		} else {
+			// Skip symlinks.
+			if entry.Mode()&os.ModeSymlink != 0 {
+				continue
+			}
+
+			err = CopyFile(srcPath, dstPath)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	return err
 }
