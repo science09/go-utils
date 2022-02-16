@@ -1,16 +1,18 @@
 package utils
 
 import (
+	"fmt"
 	"github.com/apulis/sdk/go-utils/logging"
 	"io/ioutil"
 	"path/filepath"
+	"strings"
 )
 
 type FileObject struct {
-	Subpath string       //文件的相对路径  包含文件名
-	Name    string       //文件名
-	IsDir   bool         //是否文件夹
-	Child   []FileObject //子文件 或 文件夹
+	Subpath string        //文件的相对路径  包含文件名
+	Name    string        //文件名
+	IsDir   bool          //是否文件夹
+	Child   []*FileObject //子文件 或 文件夹
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
@@ -35,7 +37,7 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		return err
 	}
 
-	var children []FileObject
+	var children []*FileObject
 	for _, file := range files {
 		child := &FileObject{}
 		name := file.Name()
@@ -49,7 +51,7 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 				return err
 			}
 		}
-		children = append(children, *child)
+		children = append(children, child)
 	}
 	receiver.Child = children
 	return nil
@@ -89,4 +91,73 @@ func (receiver *FileObject) CopySelf(sourceRootPath string, targetRootPath strin
 		}
 	}
 	return nil
+}
+
+type Link struct {
+	Subpath string
+	Name    string
+	Next    *Link
+}
+
+func BuildLink(str string, sep string) *Link {
+
+	names := strings.Split(str, sep)
+	if len(names) == 0 {
+		return nil
+	}
+	link := &Link{
+		Subpath: names[0],
+		Name:    names[0],
+		Next:    nil,
+	}
+	var next *Link = link
+	for i, name := range names {
+		if i == 0 {
+			continue
+		}
+		next = next.AddNext(name, sep)
+	}
+	return link
+}
+
+func (link *Link) AddNext(name string, sep string) *Link {
+	next := &Link{
+		Subpath: link.Subpath + sep + name,
+		Name:    name,
+		Next:    nil,
+	}
+	link.Next = next
+	return next
+}
+func (link *Link) Print() {
+	fmt.Print(" ", link.Name)
+	if link.Next != nil {
+		link.Next.Print()
+	}
+}
+
+func (link *Link) Check(root *FileObject) {
+	//fmt.Print(" ",link.Name)
+	exits := false
+	var nextRoot *FileObject
+	for _, file := range root.Child {
+		if file.Subpath == link.Subpath {
+			exits = true
+			nextRoot = file
+			break
+		}
+	}
+	if !exits {
+		nextRoot = &FileObject{
+			Subpath: link.Subpath,
+			Name:    link.Name,
+			IsDir:   false,
+			Child:   nil,
+		}
+		root.Child = append(root.Child, nextRoot)
+	}
+	next := link.Next
+	if next != nil {
+		next.Check(nextRoot)
+	}
 }
