@@ -63,7 +63,14 @@ func CopyFile(src, dst string) error {
 	if err == nil {
 		return fmt.Errorf("File %s already exists.", dst)
 	}
-
+	dir, _ := filepath.Split(dst)
+	if dir != "" {
+		err = os.MkdirAll(dir, os.ModePerm)
+		if err == nil {
+			logging.Error(err).Send()
+			return err
+		}
+	}
 	destination, err := os.Create(dst)
 	if err != nil {
 		logging.Error(err).Send()

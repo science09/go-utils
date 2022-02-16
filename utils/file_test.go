@@ -2,9 +2,15 @@ package utils
 
 import (
 	"fmt"
+	"github.com/apulis/sdk/go-utils/logging"
+	"path/filepath"
 	"testing"
 )
 
+func TestFiles(t *testing.T) {
+	dir, file := filepath.Split("tmp/dhjskad/FETCH_HEAD")
+	logging.Info().Str("dir", dir).Str("file", file).Send()
+}
 func TestFileObject(t *testing.T) {
 	child := &FileObject{
 		Subpath: "go-labs",
