@@ -66,7 +66,7 @@ func CopyFile(src, dst string) error {
 	dir, _ := filepath.Split(dst)
 	if dir != "" {
 		err = os.MkdirAll(dir, os.ModePerm)
-		if err == nil {
+		if err != nil {
 			logging.Error(err).Send()
 			return err
 		}
