@@ -137,7 +137,6 @@ func (link *Link) Print() {
 }
 
 func (link *Link) Check(root *FileObject) {
-	//fmt.Print(" ",link.Name)
 	exits := false
 	var nextRoot *FileObject
 	for _, file := range root.Child {
@@ -160,4 +159,22 @@ func (link *Link) Check(root *FileObject) {
 	if next != nil {
 		next.Check(nextRoot)
 	}
+}
+
+func BuildFileObject(filepaths []string) *FileObject {
+	row := len(filepaths)
+	if row == 0 {
+		return nil
+	}
+	root := &FileObject{
+		Subpath: "",
+		Name:    "",
+		IsDir:   true,
+		Child:   nil,
+	}
+	for i := 0; i < row; i++ {
+		link := BuildLink(filepaths[i], "/")
+		link.Check(root)
+	}
+	return root
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/apulis/sdk/go-utils/logging"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -43,36 +42,37 @@ func TestDeepFiles(t *testing.T) {
 		"b/c/d/e",
 		"a/b/c/d/e",
 	}
-	row := len(files)
-	filemap := make([][]string, row)
-	column := 0
-	for i, filepath := range files {
-		fs := strings.Split(filepath, "/")
-		tmp := len(fs)
-		if filemap[i] == nil {
-			filemap[i] = make([]string, tmp)
-		}
-		if column < tmp {
-			column = tmp
-		}
-	}
-	for i, filepath := range files {
-		fs := strings.Split(filepath, "/")
-		for j, filename := range fs {
-			filemap[i][j] = filename
-		}
-	}
-	//objmap := map[string]*FileObject{}
-	root := &FileObject{
-		Subpath: "",
-		Name:    "",
-		IsDir:   true,
-		Child:   nil,
-	}
-	for i := 0; i < row; i++ {
-		link := BuildLink(files[i], "/")
-		link.Print()
-		link.Check(root)
-	}
+	root := BuildFileObject(files)
 	logging.Info().Interface("root", root).Send()
+	//row := len(files)
+	//filemap := make([][]string, row)
+	//column := 0
+	//for i, filepath := range files {
+	//	fs := strings.Split(filepath, "/")
+	//	tmp := len(fs)
+	//	if filemap[i] == nil {
+	//		filemap[i] = make([]string, tmp)
+	//	}
+	//	if column < tmp {
+	//		column = tmp
+	//	}
+	//}
+	//for i, filepath := range files {
+	//	fs := strings.Split(filepath, "/")
+	//	for j, filename := range fs {
+	//		filemap[i][j] = filename
+	//	}
+	//}
+	////objmap := map[string]*FileObject{}
+	//root := &FileObject{
+	//	Subpath: "",
+	//	Name:    "",
+	//	IsDir:   true,
+	//	Child:   nil,
+	//}
+	//for i := 0; i < row; i++ {
+	//	link := BuildLink(files[i], "/")
+	//	link.Print()
+	//	link.Check(root)
+	//}
 }
