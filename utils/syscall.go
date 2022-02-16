@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"github.com/apulis/sdk/go-utils/logging"
 	"io"
 	"io/ioutil"
 	"log"
@@ -43,6 +44,7 @@ var BUFFERSIZE int64 = 8 * 1024 * 1024 // 8M
 func CopyFile(src, dst string) error {
 	sourceFileStat, err := os.Stat(src)
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 
@@ -52,6 +54,7 @@ func CopyFile(src, dst string) error {
 
 	source, err := os.Open(src)
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 	defer source.Close()
@@ -63,6 +66,7 @@ func CopyFile(src, dst string) error {
 
 	destination, err := os.Create(dst)
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 	defer destination.Close()
@@ -75,6 +79,7 @@ func CopyFile(src, dst string) error {
 	for {
 		n, err := source.Read(buf)
 		if err != nil && err != io.EOF {
+			logging.Error(err).Send()
 			return err
 		}
 		if n == 0 {
@@ -82,6 +87,7 @@ func CopyFile(src, dst string) error {
 		}
 
 		if _, err := destination.Write(buf[:n]); err != nil {
+			logging.Error(err).Send()
 			return err
 		}
 	}
@@ -115,6 +121,7 @@ func CopyDir(src string, dst string) (err error) {
 
 	si, err := os.Stat(src)
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 	if !si.IsDir() {
@@ -123,6 +130,7 @@ func CopyDir(src string, dst string) (err error) {
 
 	_, err = os.Stat(dst)
 	if err != nil && !os.IsNotExist(err) {
+		logging.Error(err).Send()
 		return err
 	}
 	if err == nil {
@@ -131,11 +139,13 @@ func CopyDir(src string, dst string) (err error) {
 
 	err = os.MkdirAll(dst, si.Mode())
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 
 	entries, err := ioutil.ReadDir(src)
 	if err != nil {
+		logging.Error(err).Send()
 		return err
 	}
 
@@ -146,6 +156,7 @@ func CopyDir(src string, dst string) (err error) {
 		if entry.IsDir() {
 			err = CopyDir(srcPath, dstPath)
 			if err != nil {
+				logging.Error(err).Send()
 				return err
 			}
 		} else {
@@ -156,6 +167,7 @@ func CopyDir(src string, dst string) (err error) {
 
 			err = CopyFile(srcPath, dstPath)
 			if err != nil {
+				logging.Error(err).Send()
 				return err
 			}
 		}
