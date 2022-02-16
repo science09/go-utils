@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"fmt"
 	"io/ioutil"
 	"path/filepath"
 )
@@ -36,6 +37,7 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 
 	var children []FileObject
 	for _, file := range files {
+		fmt.Println("file:", file.Name, " ", file.IsDir)
 		child := &FileObject{}
 		subpath := filepath.Join(receiver.Subpath, file.Name())
 		child.Subpath = subpath
