@@ -22,7 +22,8 @@ func printFile(fileObj FileObject) {
 	fmt.Println(fileObj.Subpath, " ", fileObj.Name, " ", fileObj.IsDir)
 	if len(fileObj.Child) != 0 {
 		for _, file := range fileObj.Child {
-			printFile(file)
+			//printFile(file)
+			fmt.Println(file.Subpath, " ", file.Name, " ", file.IsDir)
 		}
 	}
 }
