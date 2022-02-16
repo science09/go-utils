@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"github.com/apulis/sdk/go-utils/logging"
 	"io/ioutil"
 	"path/filepath"
 )
@@ -62,23 +63,27 @@ func (receiver *FileObject) CopySelf(sourceRootPath string, targetRootPath strin
 	if len(receiver.Child) == 0 {
 		isDir, err := FileIsDir(sourcePath)
 		if err != nil {
+			logging.Error(err).Send()
 			return err
 		}
 		if isDir {
-			err = CopyDir(sourceRootPath, targetRootPath)
+			err = CopyDir(sourceRootPath, targertPath)
 			if err != nil {
+				logging.Error(err).Send()
 				return err
 			}
 		} else {
-			err = CopyFile(sourceRootPath, targetRootPath)
+			err = CopyFile(sourceRootPath, targertPath)
 			if err != nil {
+				logging.Error(err).Send()
 				return err
 			}
 		}
 	} else {
 		for _, fileObject := range receiver.Child {
-			err := fileObject.CopySelf(sourcePath, targertPath)
+			err := fileObject.CopySelf(sourceRootPath, targetRootPath)
 			if err != nil {
+				logging.Error(err).Send()
 				return err
 			}
 		}
