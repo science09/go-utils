@@ -36,8 +36,8 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 	}
 
 	var children []FileObject
-	for _, file := range files {
-		fmt.Println("file:", file.Name(), " ", file.IsDir())
+	for i, file := range files {
+		fmt.Println("i:", i, " file:", file.Name(), " ", file.IsDir())
 		child := &FileObject{}
 		name := file.Name()
 		subpath := filepath.Join(receiver.Subpath, name)
@@ -45,7 +45,7 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		child.Name = file.Name()
 		if file.IsDir() {
 			child.IsDir = true
-			err = receiver.ReadChild(sourceRootPath)
+			err = child.ReadChild(sourceRootPath)
 			if err != nil {
 				return err
 			}
