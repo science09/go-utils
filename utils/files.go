@@ -1,21 +1,56 @@
 package utils
 
 import (
+	"io/ioutil"
 	"path/filepath"
 )
 
 type FileObject struct {
-	Id    string       //文件的相对路径  包含文件名
-	Name  string       //文件名
-	IsDir *bool        //是否文件夹
-	Child []FileObject //子文件 或 文件夹
+	Subpath string       //文件的相对路径  包含文件名
+	Name    string       //文件名
+	IsDir   bool         //是否文件夹
+	Child   []FileObject //子文件 或 文件夹
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
-	return filepath.Join(sourceRootPath, receiver.Id)
+	return filepath.Join(sourceRootPath, receiver.Subpath)
 }
 func (receiver *FileObject) TargetFullPath(targetRootPath string) string {
-	return filepath.Join(targetRootPath, receiver.Id)
+	return filepath.Join(targetRootPath, receiver.Subpath)
+}
+
+func (receiver *FileObject) ReadChild(sourceRootPath string) error {
+	sourcePath := receiver.SourceFullPath(sourceRootPath)
+	isDir, err := FileIsDir(sourcePath)
+	if err != nil {
+		return err
+	}
+	if !isDir {
+		return nil
+	}
+
+	files, err := ioutil.ReadDir(sourcePath)
+	if err != nil {
+		return err
+	}
+
+	var children []FileObject
+	for _, file := range files {
+		child := &FileObject{}
+		subpath := filepath.Join(receiver.Subpath, file.Name())
+		child.Subpath = subpath
+		child.Name = file.Name()
+		if file.IsDir() {
+			child.IsDir = true
+			err = receiver.ReadChild(sourceRootPath)
+			if err != nil {
+				return err
+			}
+		}
+		children = append(children, *child)
+	}
+	receiver.Child = children
+	return nil
 }
 
 //如果没有child 并且是文件夹,则直接copy整个文件夹
