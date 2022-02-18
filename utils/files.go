@@ -13,6 +13,7 @@ type FileObject struct {
 	Name    string        `json:"name"`    //文件名
 	IsDir   bool          `json:"isDir"`   //是否文件夹
 	Child   []*FileObject `json:"child"`   //子文件 或 文件夹
+	Size    int64         `json:"size"`
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
@@ -44,6 +45,7 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		subpath := filepath.Join(receiver.Subpath, name)
 		child.Subpath = subpath
 		child.Name = file.Name()
+		child.Size = file.Size()
 		if file.IsDir() {
 			child.IsDir = true
 			err = child.ReadChild(sourceRootPath)
