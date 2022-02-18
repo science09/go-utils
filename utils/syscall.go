@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"errors"
 	"fmt"
 	"github.com/apulis/sdk/go-utils/logging"
 	"io"
@@ -98,6 +99,7 @@ func CopyFile(src, dst string) error {
 			return err
 		}
 	}
+	fmt.Printf("copy file : %s %s", src, dst)
 	return err
 }
 
@@ -181,4 +183,24 @@ func CopyDir(src string, dst string) (err error) {
 	}
 
 	return err
+}
+
+func IsEmpty(path string) (bool, error) {
+	isDir, err := FileIsDir(path)
+	if err != nil {
+		return false, err
+	}
+	if !isDir {
+		return false, errors.New(fmt.Sprintf("File %s is not dir", path))
+	}
+
+	entries, err := ioutil.ReadDir(path)
+	if err != nil {
+		logging.Error(err).Send()
+		return false, err
+	}
+	if len(entries) == 0 {
+		return true, nil
+	}
+	return false, nil
 }
