@@ -186,6 +186,9 @@ func CopyDir(src string, dst string) (err error) {
 }
 
 func IsEmpty(path string) (bool, error) {
+	if !FileExists(path) {
+		return true, nil
+	}
 	isDir, err := FileIsDir(path)
 	if err != nil {
 		return false, err
