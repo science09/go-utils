@@ -9,10 +9,10 @@ import (
 )
 
 type FileObject struct {
-	Subpath string        //文件的相对路径  包含文件名
-	Name    string        //文件名
-	IsDir   bool          //是否文件夹
-	Child   []*FileObject //子文件 或 文件夹
+	Subpath string        `json:"subpath"` //文件的相对路径  包含文件名
+	Name    string        `json:"name"`    //文件名
+	IsDir   bool          `json:"isDir"`   //是否文件夹
+	Child   []*FileObject `json:"child"`   //子文件 或 文件夹
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
