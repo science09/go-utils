@@ -5,7 +5,6 @@ import (
 	"github.com/apulis/sdk/go-utils/logging"
 	"io"
 	"io/ioutil"
-	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -24,7 +23,8 @@ func FileExists(path string) bool {
 func FileSize(path string) int64 {
 	fi, err := os.Stat(path)
 	if err != nil {
-		log.Fatal(err)
+		logging.Error(err).Send()
+		return 0
 	}
 
 	return fi.Size()
@@ -32,7 +32,7 @@ func FileSize(path string) int64 {
 func FileIsDir(path string) (bool, error) {
 	fi, err := os.Stat(path)
 	if err != nil {
-		log.Fatal(err)
+		logging.Error(err).Send()
 		return false, err
 	}
 
