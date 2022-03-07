@@ -314,7 +314,6 @@ func NewBroker(opts ...broker.Option) broker.Broker {
 }
 
 func (r *rbroker) getExchange() Exchange {
-
 	ex := DefaultExchange
 
 	if e, ok := r.opts.Context.Value(exchangeKey{}).(string); ok {
@@ -323,6 +322,10 @@ func (r *rbroker) getExchange() Exchange {
 
 	if d, ok := r.opts.Context.Value(durableExchange{}).(bool); ok {
 		ex.Durable = d
+	}
+
+	if t, ok := r.opts.Context.Value(exchangeKind{}).(string); ok {
+		ex.Kind = t
 	}
 
 	return ex

@@ -25,6 +25,7 @@ type deliveryMode struct{}
 type priorityKey struct{}
 type externalAuth struct{}
 type durableExchange struct{}
+type exchangeKind struct{}
 
 // DurableQueue creates a durable queue when subscribing.
 func DurableQueue() broker.SubscribeOption {
@@ -34,6 +35,10 @@ func DurableQueue() broker.SubscribeOption {
 // DurableExchange is an option to set the Exchange to be durable
 func DurableExchange() broker.Option {
 	return setBrokerOption(durableExchange{}, true)
+}
+
+func ExchangeKind(kind string) broker.Option {
+	return setBrokerOption(exchangeKind{}, kind)
 }
 
 // Headers adds headers used by the headers exchange
