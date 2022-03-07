@@ -1,4 +1,4 @@
-module github.com/apulis/sdk/go-utils
+module github.com/apulisai/sdk/go-utils
 
 go 1.16
 

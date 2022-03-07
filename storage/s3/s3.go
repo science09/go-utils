@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -12,7 +12,7 @@ package s3
 import (
 	"context"
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
 	_ "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"

@@ -1,7 +1,7 @@
 /*
  * ///////////////////////////////////////////////////////////////////////////////
  * //
- * // Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+ * // Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
  * //
  * //
  * // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -15,7 +15,7 @@ package utils
 import (
 	"reflect"
 
-	"github.com/apulis/sdk/go-utils/logging"
+	"github.com/apulisai/sdk/go-utils/logging"
 )
 
 func I18nStruct(s interface{}, tagName string, desTag string,fn func(string) string) interface{} {

@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,7 +11,7 @@ package rabbitmq
 
 import (
 	"context"
-	"github.com/apulis/sdk/go-utils/broker"
+	"github.com/apulisai/sdk/go-utils/broker"
 )
 
 // setSubscribeOption returns a function to setup a context with given value
