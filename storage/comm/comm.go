@@ -13,11 +13,19 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
 type HandlerCfg struct {
 	Debug bool
+	S3Conf S3Conf
+}
+
+type S3Conf struct {
+	AccessKey string
+	SecretKey string
+	Endpoint  string
 }
 
 const (
@@ -66,4 +74,20 @@ func IsDir(localFile string) bool {
 		return false
 	}
 	return info.IsDir()
+}
+
+func FilePathWalkDir(root string) ([]string, error) {
+	var files []string
+	if !IsDir(root) {
+		return nil, errors.New(fmt.Sprintf("%s is not a directory", root))
+	}
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		// TODO now I am ignoring symbolic links
+		// TODO should I return error if there is a single symbolic link in this directory
+		if !info.IsDir() && info.Mode() & os.ModeSymlink == 0{
+			files = append(files, path)
+		}
+		return nil
+	})
+	return files, err
 }
