@@ -1,3 +1,11 @@
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
@@ -6,7 +14,7 @@ import (
 )
 
 func main() {
-	contents, err := comm.FilePathWalkDir("/Users/luolingxiao/Desktop/empty_dir")
+	contents, err := comm.FilePathWalkDir("/Users/someonelikeyou/Desktop/empty_dir")
 	if err != nil {
 		panic(err)
 	}

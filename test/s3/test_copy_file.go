@@ -1,3 +1,11 @@
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
@@ -9,9 +17,9 @@ import (
 
 // PASS
 // ./test_copy_file \
-//  -accesskey=qS3L80UF3FdgcBZa3n6SnmI2 \
-//  -secretkey=FeGZhXqNnzHb7K93myVRLd9ede9qTqrGG40Me9DdBu0vdb2P \
-// 	-endpoint=http://192.168.1.37:9009 \
+//  -accesskey=???????????? \
+//  -secretkey=???????????? \
+// 	-endpoint=http://host:port \
 //  -srcfile=test-bucket-2/b/1.md
 //  -dstfile=test-bucket-2/b/2.md
 func main() {

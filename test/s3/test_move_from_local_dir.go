@@ -1,3 +1,11 @@
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
@@ -9,9 +17,9 @@ import (
 
 // PASS
 // ./test_move_from_local_dir \
-//  -accesskey=qS3L80UF3FdgcBZa3n6SnmI2 \
-//  -secretkey=FeGZhXqNnzHb7K93myVRLd9ede9qTqrGG40Me9DdBu0vdb2P \
-// 	-endpoint=http://192.168.1.37:9009
+//  -accesskey=???????????? \
+//  -secretkey=???????????? \
+// 	-endpoint=http://host:port
 func main() {
 	var accessKey = flag.String("accesskey", "", "access key")
 	var secretKey = flag.String("secretkey", "", "secret key")
@@ -36,7 +44,7 @@ func main() {
 		fmt.Printf("init failed, err = %v\n", err)
 		return
 	}
-	err = s.Handler.MoveFromLocalDir("/Users/luolingxiao/Desktop/empty_dir", "S3://test-bucket-1/corrado-empty-dir")
+	err = s.Handler.MoveFromLocalDir("/Users/someonelikeyou/Desktop/empty_dir", "S3://test-bucket-1/someonelikeyou-empty-dir")
 	if err != nil {
 		panic(err)
 	}

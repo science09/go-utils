@@ -1,3 +1,11 @@
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
@@ -9,9 +17,9 @@ import (
 
 // PASS
 // ./test_delete_dir \
-//  -accesskey=qS3L80UF3FdgcBZa3n6SnmI2 \
-//  -secretkey=FeGZhXqNnzHb7K93myVRLd9ede9qTqrGG40Me9DdBu0vdb2P \
-// 	-endpoint=http://192.168.1.37:9009
+//  -accesskey=???????????? \
+//  -secretkey=???????????? \
+// 	-endpoint=http://host:port
 func main() {
 	var accessKey = flag.String("accesskey", "", "access key")
 	var secretKey = flag.String("secretkey", "", "secret key")
@@ -37,7 +45,7 @@ func main() {
 		return
 	}
 	// TODO if you want to delete everything under SOMEBUCKET; you must passin S3://SOMEBUCKET/
-	err = s.Handler.DeleteDir("S3://test-bucket-1/corrado-desktop", true)
+	err = s.Handler.DeleteDir("S3://test-bucket-1/someonelikeyou-desktop", true)
 	if err != nil {
 		panic(err)
 	}

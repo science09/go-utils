@@ -82,8 +82,7 @@ func FilePathWalkDir(root string) ([]string, error) {
 		return nil, errors.New(fmt.Sprintf("%s is not a directory", root))
 	}
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		// TODO now I am ignoring symbolic links
-		// TODO should I return error if there is a single symbolic link in this directory
+		// now ignoring symbolic links
 		if !info.IsDir() && info.Mode() & os.ModeSymlink == 0{
 			files = append(files, path)
 		}

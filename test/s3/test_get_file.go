@@ -1,3 +1,11 @@
+///////////////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
+//
+//
+// Distributed under the MIT License (http://opensource.org/licenses/MIT)
+//
+///////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
@@ -8,7 +16,7 @@ import (
 )
 
 // PASS
-// ./test_get_file -accesskey=qS3L80UF3FdgcBZa3n6SnmI2 -secretkey=FeGZhXqNnzHb7K93myVRLd9ede9qTqrGG40Me9DdBu0vdb2P -endpoint=http://192.168.1.37:9009
+// ./test_get_file -accesskey=???????????? -secretkey=???????????? -endpoint=http://host:port
 func main() {
 	var accessKey = flag.String("accesskey", "", "access key")
 	var secretKey = flag.String("secretkey", "", "secret key")
@@ -33,7 +41,7 @@ func main() {
 		fmt.Printf("init failed, err = %v\n", err)
 		return
 	}
-	err = s.Handler.GetFile("S3://test-bucket-1/b/1.md", "/Users/luolingxiao/Desktop/test_1.csv", 0644)
+	err = s.Handler.GetFile("S3://test-bucket-1/b/1.md", "/Users/someonelikeyou/Desktop/test_1.csv", 0644)
 	if err != nil {
 		panic(err)
 	}
