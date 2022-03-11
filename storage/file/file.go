@@ -381,6 +381,17 @@ func (s *MethodBackendFile) DeleteDir(dstDir string, force bool) error {
 	}
 }
 
+func (s *MethodBackendFile) ListDirFiles(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	return comm.FilePathWalkDir(dstDirPath, false)
+}
+
 // internal function
 func (s *MethodBackendFile) isValidSchema(resource string) bool {
 	schema, err := comm.GetSchema(resource)

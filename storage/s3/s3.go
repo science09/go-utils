@@ -396,7 +396,7 @@ func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) er
 		return err
 	}
 
-	localDirItems, err := comm.FilePathWalkDir(srcDirLocal)
+	localDirItems, err := comm.FilePathWalkDir(srcDirLocal, true)
 	if err != nil {
 		return err
 	}
@@ -497,6 +497,33 @@ func (s *MethodBackendS3) MoveFromRemoteDir(srcDir string, dstDirLocal string) e
 // 对S3来说，无需创建目录
 func (s *MethodBackendS3) Mkdir(dstDir string) error {
 	return nil
+}
+
+func (s *MethodBackendS3) ListDirFiles(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	objectNames := make([]string, 0)
+	for _, object := range objects.Contents {
+		objectNames = append(objectNames, *object.Key)
+	}
+	return objectNames, nil
 }
 
 func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {

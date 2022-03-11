@@ -76,15 +76,20 @@ func IsDir(localFile string) bool {
 	return info.IsDir()
 }
 
-func FilePathWalkDir(root string) ([]string, error) {
+func FilePathWalkDir(root string, ignoreSymlink bool) ([]string, error) {
 	var files []string
 	if !IsDir(root) {
 		return nil, errors.New(fmt.Sprintf("%s is not a directory", root))
 	}
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		// now ignoring symbolic links
-		if !info.IsDir() && info.Mode() & os.ModeSymlink == 0{
-			files = append(files, path)
+		if ignoreSymlink {
+			if !info.IsDir() && info.Mode() & os.ModeSymlink == 0{
+				files = append(files, path)
+			}
+		} else {
+			if !info.IsDir() {
+				files = append(files, path)
+			}
 		}
 		return nil
 	})

@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	contents, err := comm.FilePathWalkDir("/Users/someonelikeyou/Desktop/empty_dir")
+	contents, err := comm.FilePathWalkDir("/Users/someonelikeyou/Desktop/empty_dir", false)
 	if err != nil {
 		panic(err)
 	}
