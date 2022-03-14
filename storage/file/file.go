@@ -381,7 +381,7 @@ func (s *MethodBackendFile) DeleteDir(dstDir string, force bool) error {
 	}
 }
 
-func (s *MethodBackendFile) ListDirFiles(dstDir string) ([]string, error) {
+func (s *MethodBackendFile) ListDirFilesAll(dstDir string) ([]string, error) {
 	if !s.isValidSchema(dstDir) {
 		return nil, comm.ErrTypeInvalidSchema
 	}
@@ -390,6 +390,30 @@ func (s *MethodBackendFile) ListDirFiles(dstDir string) ([]string, error) {
 		return nil, err
 	}
 	return comm.FilePathWalkDir(dstDirPath, false)
+}
+
+func (s *MethodBackendFile) ListDirItems(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := ioutil.ReadDir(dstDirPath)
+	if err != nil {
+		return nil, err
+	}
+	resp := make([]string, 0)
+	for _, content := range contents {
+		// TODO soft link ?
+		if content.IsDir() {
+			resp = append(resp, content.Name()+"/")
+		} else {
+			resp = append(resp, content.Name())
+		}
+	}
+	return resp, nil
 }
 
 // internal function

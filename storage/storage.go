@@ -136,5 +136,10 @@ type Method interface {
 	 * @Desc 查询目录下及其子目录所有文件
 	 * @Param dstDir 查询目录，必须是带schema格式
 	 */
-	ListDirFiles(dstDir string) ([]string, error)
+	ListDirFilesAll(dstDir string) ([]string, error)
+	/*
+	 * @Desc 查询目录下一级目录所有条目（文件或目录）
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirItems(dstDir string) ([]string, error)
 }

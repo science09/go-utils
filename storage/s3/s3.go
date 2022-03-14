@@ -499,7 +499,7 @@ func (s *MethodBackendS3) Mkdir(dstDir string) error {
 	return nil
 }
 
-func (s *MethodBackendS3) ListDirFiles(dstDir string) ([]string, error) {
+func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
 	if !s.isValidSchema(dstDir) {
 		return nil, comm.ErrTypeInvalidSchema
 	}
@@ -522,6 +522,40 @@ func (s *MethodBackendS3) ListDirFiles(dstDir string) ([]string, error) {
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
 		objectNames = append(objectNames, *object.Key)
+	}
+	return objectNames, nil
+}
+
+func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH)+comm.SLASH
+	objectNames := make([]string, 0)
+	for _, object := range objects.Contents {
+		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
+		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if len(objectSuffixParts) == 1 {
+			objectNames = append(objectNames, objectSuffixParts[0])
+		} else {
+			objectNames = append(objectNames, objectSuffixParts[0]+"/")
+		}
 	}
 	return objectNames, nil
 }
