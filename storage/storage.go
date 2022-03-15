@@ -63,6 +63,8 @@ type Method interface {
 	 * @Param perm 目标文件权限
 	 */
 	GetFile(src string, dstLocalPath string, perm os.FileMode) error
+
+	GetFileInfo(src string) (comm.FileInfo, error)
 	/*
 	 * @Desc  打开文件，src必须是带schema格式，注意调用方拷贝完需要自行调用Close释放资源
 	 * @Param src 源文件

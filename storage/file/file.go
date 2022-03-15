@@ -88,6 +88,26 @@ func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.Fil
 	return nil
 }
 
+func (s *MethodBackendFile) GetFileInfo(src string) (comm.FileInfo, error) {
+	if !s.isValidSchema(src) {
+		return comm.FileInfo{}, comm.ErrTypeInvalidSchema
+	}
+
+	srcFile, err := comm.GetSchemaFile(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	fileInfo, err := os.Stat(srcFile)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	return comm.FileInfo{
+		Name:     fileInfo.Name(),
+		ModeTime: fileInfo.ModTime(),
+		Size:     fileInfo.Size(),
+	}, nil
+}
+
 func (s *MethodBackendFile) OpenFile(src string) (io.ReadCloser, error) {
 	if !s.isValidSchema(src) {
 		return nil, comm.ErrTypeInvalidSchema

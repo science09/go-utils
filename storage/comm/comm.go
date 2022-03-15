@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type HandlerCfg struct {
@@ -47,6 +48,12 @@ var (
 	ErrTypeNotImplemented = errors.New("method is not implemented")
 	ErrGetS3Bucket        = errors.New("get s3 bucket failed")
 )
+
+type FileInfo struct {
+	Name string
+	ModeTime time.Time
+	Size int64
+}
 
 func IsRemoteResource(resource string) bool {
 	return strings.Contains(resource, REMOTE_RESOURCE_SCHEMA_IDENTITY)

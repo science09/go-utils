@@ -215,6 +215,37 @@ func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileM
 	return err
 }
 
+func (s *MethodBackendS3) GetFileInfo(src string) (comm.FileInfo, error) {
+	if !s.isValidSchema(src) {
+		return comm.FileInfo{}, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	key, err := s.getObject(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	input := &s3.GetObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+	}
+	result, err := s.Client.GetObject(input)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("getObject result = %+v", result)
+	}
+	return comm.FileInfo{
+		Name:     result.String(),
+		ModeTime: *result.LastModified,
+		Size:     *result.ContentLength,
+	}, nil
+}
+
 func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
 	if !s.isValidSchema(src) {
 		return nil, comm.ErrTypeInvalidSchema
@@ -432,7 +463,7 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	if err != nil {
 		return err
 	}
-	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH)+comm.SLASH
+	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
 	err = os.MkdirAll(dstDirLocal, 0755)
 	if err != nil {
 		return err
@@ -546,7 +577,7 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH)+comm.SLASH
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
