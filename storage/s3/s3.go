@@ -10,6 +10,7 @@
 package s3
 
 import (
+	"bytes"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -155,6 +156,49 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 		Bucket: &bucket,
 		Key:    &key,
 		Body:   f,
+	}
+
+	result, err := s.Client.PutObject(input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("PubObject result = %+v", result)
+	}
+	return err
+}
+
+func (s *MethodBackendS3) StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error {
+	if !s.isValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	bucket, err := s.getBucket(dst)
+	if err != nil {
+		return err
+	}
+
+	key, err := s.getObject(dst)
+	if err != nil {
+		return err
+	}
+
+
+	readerBytes, err := ioutil.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+
+	err = s.autoCreateBucket(bucket)
+	if err != nil {
+		return err
+	}
+
+	input := &s3.PutObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+		Body:   bytes.NewReader(readerBytes),
 	}
 
 	result, err := s.Client.PutObject(input)

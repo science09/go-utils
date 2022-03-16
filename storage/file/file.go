@@ -60,6 +60,38 @@ func (s *MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.
 	return nil
 }
 
+func (s *MethodBackendFile) StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error {
+	if !s.isValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	dstFile, err := comm.GetSchemaFile(dst)
+	if err != nil {
+		return err
+	}
+
+	if s.isFileExist(dstFile) {
+		return comm.ErrTypeDstFileExist
+	}
+
+	err = s.autoMkdir(dst)
+	if err != nil {
+		return err
+	}
+
+	input, err := ioutil.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+
+	err = ioutil.WriteFile(dstFile, input, perm)
+	if err != nil {
+		return fmt.Errorf("%v", err)
+	}
+
+	return nil
+}
+
 func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.FileMode) error {
 	if !s.isValidSchema(src) {
 		return comm.ErrTypeInvalidSchema

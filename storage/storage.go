@@ -57,13 +57,24 @@ type Method interface {
 	 */
 	StoreFile(localFilePath string, dst string, perm os.FileMode) error
 	/*
+	 * @Desc  store file from local to destination;
+	 *        destination may be local file or S3 on aws due to dst schema
+	 * @Param reader 文件的 Reader
+	 * @Param dst           存储目的地（本地文件、S3、etc.）, dst必须是带schema的格式
+	 * @Param perm          目标文件的权限
+	 */
+	StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error
+	/*
 	 * @Desc  获取文件到本地，从src获取到本地dst; src必须是带schema格式
 	 * @Param src 源文件
 	 * @Param dstLocalPath 目标文件，本地文件
 	 * @Param perm 目标文件权限
 	 */
 	GetFile(src string, dstLocalPath string, perm os.FileMode) error
-
+	/*
+	 * @Desc  获取文件信息; src必须是带schema格式
+	 * @Param src 源文件
+	 */
 	GetFileInfo(src string) (comm.FileInfo, error)
 	/*
 	 * @Desc  打开文件，src必须是带schema格式，注意调用方拷贝完需要自行调用Close释放资源
