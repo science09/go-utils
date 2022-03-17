@@ -140,6 +140,34 @@ func (s *MethodBackendFile) GetFileInfo(src string) (comm.FileInfo, error) {
 	}, nil
 }
 
+func (s *MethodBackendFile) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := ioutil.ReadDir(dstDirPath)
+	if err != nil {
+		return nil, err
+	}
+	resp := make([]comm.FileInfo, 0)
+	for _, content := range contents {
+		// TODO soft link ?
+		if content.IsDir() {
+			continue
+		} else {
+			resp = append(resp, comm.FileInfo{
+				Name:     content.Name(),
+				ModeTime: content.ModTime(),
+				Size:     content.Size(),
+			})
+		}
+	}
+	return resp, nil
+}
+
 func (s *MethodBackendFile) OpenFile(src string) (io.ReadCloser, error) {
 	if !s.isValidSchema(src) {
 		return nil, comm.ErrTypeInvalidSchema

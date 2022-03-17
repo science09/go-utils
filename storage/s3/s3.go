@@ -635,6 +635,42 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	return objectNames, nil
 }
 
+func (s *MethodBackendS3) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	objectNames := make([]comm.FileInfo, 0)
+	for _, object := range objects.Contents {
+		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
+		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if len(objectSuffixParts) == 1 {
+			objectNames = append(objectNames, comm.FileInfo{
+				Name:     objectSuffixParts[0],
+				ModeTime: *object.LastModified,
+				Size:     *object.Size,
+			})
+		}
+	}
+	return objectNames, nil
+}
+
 func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema

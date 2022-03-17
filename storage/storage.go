@@ -155,4 +155,9 @@ type Method interface {
 	 * @Param dstDir 查询目录，必须是带schema格式
 	 */
 	ListDirItems(dstDir string) ([]string, error)
+	/*
+	 * @Desc 查询目录下一级目录所有文件的文件信息（目录会被忽略）
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error)
 }
