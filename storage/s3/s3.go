@@ -622,15 +622,27 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 		return nil, err
 	}
 	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	distinctItemNames := make(map[string]bool)
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
 		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
 		if len(objectSuffixParts) == 1 {
-			objectNames = append(objectNames, objectSuffixParts[0])
+			_, exists := distinctItemNames[objectSuffixParts[0]]
+			if !exists {
+				distinctItemNames[objectSuffixParts[0]] = true
+			}
+			continue
 		} else {
-			objectNames = append(objectNames, objectSuffixParts[0]+"/")
+			_, exists := distinctItemNames[objectSuffixParts[0]+"/"]
+			if !exists {
+				distinctItemNames[objectSuffixParts[0]+"/"] = true
+			}
+			continue
 		}
+	}
+	for key, _ := range distinctItemNames {
+		objectNames = append(objectNames, key)
 	}
 	return objectNames, nil
 }
