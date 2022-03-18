@@ -284,7 +284,7 @@ func (s *MethodBackendS3) GetFileInfo(src string) (comm.FileInfo, error) {
 		fmt.Printf("getObject result = %+v", result)
 	}
 	return comm.FileInfo{
-		Name:     result.String(),
+		Name:     strings.Split(key, comm.SLASH)[len(strings.Split(key, comm.SLASH))-1],
 		ModeTime: *result.LastModified,
 		Size:     *result.ContentLength,
 	}, nil
