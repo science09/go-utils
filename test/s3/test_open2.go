@@ -5,6 +5,9 @@ import (
 	"github.com/apulisai/sdk/go-utils/storage"
 	"github.com/apulisai/sdk/go-utils/storage/comm"
 	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 )
 
 func main() {
