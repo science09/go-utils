@@ -596,7 +596,7 @@ func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
 	}
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
-		objectNames = append(objectNames, *object.Key)
+		objectNames = append(objectNames, bucket+comm.SLASH+*object.Key)
 	}
 	return objectNames, nil
 }
