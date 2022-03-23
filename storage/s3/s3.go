@@ -184,7 +184,6 @@ func (s *MethodBackendS3) StoreFileFromReader(reader io.Reader, dst string, perm
 		return err
 	}
 
-
 	readerBytes, err := ioutil.ReadAll(reader)
 	if err != nil {
 		return err
@@ -458,7 +457,7 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 }
 
 func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
-	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/")
+	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/") + "/"
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
@@ -476,7 +475,7 @@ func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) er
 		return err
 	}
 	for _, localDirItem := range localDirItems {
-		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal+"/"))
+		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
 		dst := fmt.Sprintf("S3://%s/%s", dstBucket, dstObjectKey)
 		err = s.StoreFile(localDirItem, dst, 0644)
 		if err != nil {
