@@ -725,7 +725,7 @@ func (s *MethodBackendS3) isValidSchema(resource string) bool {
 		return false
 	}
 
-	return schema == comm.SCHEMA_TYPE_S3
+	return strings.ToUpper(schema) == comm.SCHEMA_TYPE_S3
 }
 
 func (s *MethodBackendS3) isFileExist(localFile string) bool {
