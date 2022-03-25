@@ -596,7 +596,9 @@ func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
 	}
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
-		objectNames = append(objectNames, bucket+comm.SLASH+*object.Key)
+		if !strings.HasSuffix(*object.Key, comm.SLASH) {
+			objectNames = append(objectNames, bucket+comm.SLASH+*object.Key)
+		}
 	}
 	return objectNames, nil
 }
@@ -627,17 +629,14 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
 		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if objectSuffix == "" {
+			continue
+		}
 		if len(objectSuffixParts) == 1 {
-			_, exists := distinctItemNames[objectSuffixParts[0]]
-			if !exists {
-				distinctItemNames[objectSuffixParts[0]] = true
-			}
+			distinctItemNames[objectSuffixParts[0]] = true
 			continue
 		} else {
-			_, exists := distinctItemNames[objectSuffixParts[0]+"/"]
-			if !exists {
-				distinctItemNames[objectSuffixParts[0]+"/"] = true
-			}
+			distinctItemNames[objectSuffixParts[0]+"/"] = true
 			continue
 		}
 	}
@@ -671,6 +670,9 @@ func (s *MethodBackendS3) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, 
 	objectNames := make([]comm.FileInfo, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
+		if objectSuffix == "" {
+			continue
+		}
 		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
 		if len(objectSuffixParts) == 1 {
 			objectNames = append(objectNames, comm.FileInfo{
