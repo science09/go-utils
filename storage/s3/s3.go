@@ -141,21 +141,23 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 		return err
 	}
 
-	f, err := os.Open(localFilePath)
-	if err != nil {
-		return err
+	input := &s3.PutObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
 	}
-	defer f.Close()
+
+	if !strings.HasSuffix(localFilePath, comm.SLASH) {
+		f, err := os.Open(localFilePath)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		input.Body = f
+	}
 
 	err = s.autoCreateBucket(bucket)
 	if err != nil {
 		return err
-	}
-
-	input := &s3.PutObjectInput{
-		Bucket: &bucket,
-		Key:    &key,
-		Body:   f,
 	}
 
 	result, err := s.Client.PutObject(input)
@@ -514,6 +516,10 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	for _, object := range srcObjects.Contents {
 		srcObjectKey := fmt.Sprintf("%s/%s", bucket, *object.Key)
 		dstPathSuffix := strings.TrimPrefix(*object.Key, prefix)
+		if strings.HasSuffix(srcObjectKey, comm.SLASH) {
+			_ = os.MkdirAll(filepath.Join(dstDirLocal, dstPathSuffix), 0755)
+			continue
+		}
 		dstPathSuffixParts := strings.Split(dstPathSuffix, comm.SLASH)
 		if len(dstPathSuffixParts) > 1 {
 			pathSlice := make([]string, len(dstPathSuffixParts)-1)
