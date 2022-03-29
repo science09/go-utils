@@ -516,30 +516,32 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	for _, object := range srcObjects.Contents {
 		srcObjectKey := fmt.Sprintf("%s/%s", bucket, *object.Key)
 		dstPathSuffix := strings.TrimPrefix(*object.Key, prefix)
-		if strings.HasSuffix(srcObjectKey, comm.SLASH) {
-			_ = os.MkdirAll(filepath.Join(dstDirLocal, dstPathSuffix), 0755)
+		dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
+		// if path end with "/", mkdir
+		if strings.HasSuffix(strings.TrimSuffix(srcObjectKey, " "), comm.SLASH) {
+			err = os.MkdirAll(dstFullPath, 0755)
+			if err != nil {
+				return err
+			}
 			continue
 		}
-		dstPathSuffixParts := strings.Split(dstPathSuffix, comm.SLASH)
-		if len(dstPathSuffixParts) > 1 {
-			pathSlice := make([]string, len(dstPathSuffixParts)-1)
-			copy(pathSlice, dstPathSuffixParts[0:len(dstPathSuffixParts)-1])
-			middlePath := filepath.Join(pathSlice...)
-			err = os.MkdirAll(filepath.Join(dstDirLocal, middlePath), 0755)
-			if err != nil {
-				return err
-			}
-			dstFullPath := filepath.Join(dstDirLocal, middlePath, dstPathSuffixParts[len(dstPathSuffixParts)-1])
+		slashIndex := strings.LastIndex(dstPathSuffix, comm.SLASH)
+		// if suffix does not contain "/", just get file
+		if slashIndex == -1 {
 			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
 			if err != nil {
 				return err
 			}
-		} else {
-			dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
-			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
-			if err != nil {
-				return err
-			}
+			continue
+		}
+		// if suffix contains "/", mkdir parent dir and get file
+		err = os.MkdirAll(filepath.Join(dstDirLocal, dstPathSuffix[0:slashIndex]), 0755)
+		if err != nil {
+			return err
+		}
+		err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
+		if err != nil {
+			return err
 		}
 	}
 	return nil
