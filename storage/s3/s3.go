@@ -415,7 +415,7 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 		return comm.ErrTypeInvalidSchema
 	}
 	srcDir = strings.TrimSuffix(srcDir, comm.SLASH) + comm.SLASH
-	dstDir = strings.TrimSuffix(srcDir, comm.SLASH) + comm.SLASH
+	dstDir = strings.TrimSuffix(dstDir, comm.SLASH) + comm.SLASH
 	srcBucket, err := s.getBucket(srcDir)
 	if err != nil {
 		return err
@@ -442,8 +442,12 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	}
 	srcObjectsPrefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
 	for _, srcObject := range srcObjects.Contents {
+		srcObjectSuffix := strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix)
+		if srcObjectSuffix == *srcObject.Key {
+			continue
+		}
 		srcObjectKey := fmt.Sprintf("%s/%s", srcBucket, *srcObject.Key)
-		dstObjectKey := fmt.Sprintf("%s%s", dstObjectDirKey, strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix))
+		dstObjectKey := fmt.Sprintf("%s%s", dstObjectDirKey, srcObjectSuffix)
 		input := &s3.CopyObjectInput{
 			Bucket:     &dstBucket,
 			CopySource: &srcObjectKey,
@@ -716,6 +720,9 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 		return err
 	}
 	for _, object := range objects.Contents {
+		if !strings.HasPrefix(*object.Key, *objects.Prefix) {
+			continue
+		}
 		input := &s3.DeleteObjectInput{
 			Bucket: &bucket,
 			Key:    object.Key,
