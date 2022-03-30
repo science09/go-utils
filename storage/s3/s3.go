@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -657,6 +658,7 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	for key, _ := range distinctItemNames {
 		objectNames = append(objectNames, key)
 	}
+	sort.Strings(objectNames)
 	return objectNames, nil
 }
 
