@@ -19,7 +19,7 @@ import (
 )
 
 type HandlerCfg struct {
-	Debug bool
+	Debug  bool
 	S3Conf S3Conf
 }
 
@@ -50,9 +50,9 @@ var (
 )
 
 type FileInfo struct {
-	Name string
+	Name     string
 	ModeTime time.Time
-	Size int64
+	Size     int64
 }
 
 func IsRemoteResource(resource string) bool {
@@ -75,6 +75,10 @@ func GetSchemaFile(resource string) (string, error) {
 	return parts[1], nil
 }
 
+func ToDirPath(path string) string {
+	return strings.TrimSuffix(path, SLASH) + SLASH
+}
+
 func IsDir(localFile string) bool {
 	info, err := os.Stat(localFile)
 	if err != nil {
@@ -90,7 +94,7 @@ func FilePathWalkDir(root string, ignoreSymlink bool) ([]string, error) {
 	}
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if ignoreSymlink {
-			if !info.IsDir() && info.Mode() & os.ModeSymlink == 0{
+			if !info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
 				files = append(files, path)
 			}
 		} else {

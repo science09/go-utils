@@ -414,8 +414,8 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	if !s.isValidSchema(srcDir) || !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
-	srcDir = strings.TrimSuffix(srcDir, comm.SLASH) + comm.SLASH
-	dstDir = strings.TrimSuffix(dstDir, comm.SLASH) + comm.SLASH
+	srcDir = comm.ToDirPath(srcDir)
+	dstDir = comm.ToDirPath(dstDir)
 	srcBucket, err := s.getBucket(srcDir)
 	if err != nil {
 		return err
@@ -440,7 +440,7 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	if err != nil {
 		return err
 	}
-	srcObjectsPrefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
+	srcObjectsPrefix := comm.ToDirPath(*srcObjects.Prefix)
 	for _, srcObject := range srcObjects.Contents {
 		srcObjectSuffix := strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix)
 		if srcObjectSuffix == *srcObject.Key {
@@ -465,10 +465,11 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 }
 
 func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
-	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/") + "/"
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
+	srcDirLocal = comm.ToDirPath(srcDirLocal)
+	dstDir = comm.ToDirPath(dstDir)
 	dstBucket, err := s.getBucket(dstDir)
 	if err != nil {
 		return err
@@ -483,7 +484,7 @@ func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) er
 		return err
 	}
 	for _, localDirItem := range localDirItems {
-		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
+		dstObjectKey := fmt.Sprintf("%s%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
 		dst := fmt.Sprintf("S3://%s/%s", dstBucket, dstObjectKey)
 		err = s.StoreFile(localDirItem, dst, 0644)
 		if err != nil {
@@ -514,7 +515,7 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	if err != nil {
 		return err
 	}
-	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*srcObjects.Prefix)
 	err = os.MkdirAll(dstDirLocal, 0755)
 	if err != nil {
 		return err
@@ -524,7 +525,7 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 		dstPathSuffix := strings.TrimPrefix(*object.Key, prefix)
 		dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
 		// if path end with "/", mkdir
-		if strings.HasSuffix(strings.TrimSuffix(srcObjectKey, " "), comm.SLASH) {
+		if strings.HasSuffix(srcObjectKey, comm.SLASH) {
 			err = os.MkdirAll(dstFullPath, 0755)
 			if err != nil {
 				return err
@@ -636,7 +637,7 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*objects.Prefix)
 	distinctItemNames := make(map[string]bool)
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
@@ -679,7 +680,7 @@ func (s *MethodBackendS3) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, 
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*objects.Prefix)
 	objectNames := make([]comm.FileInfo, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
@@ -702,7 +703,7 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
-	dstDir = strings.TrimSuffix(dstDir, comm.SLASH) + comm.SLASH
+	dstDir = comm.ToDirPath(dstDir)
 	bucket, err := s.getBucket(dstDir)
 	if err != nil {
 		return err
