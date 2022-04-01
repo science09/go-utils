@@ -22,7 +22,6 @@ import (
 	"io"
 	"io/ioutil"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -415,11 +414,10 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 	if err != nil {
 		return err
 	}
-	objectKey := url.PathEscape(object)
 
 	input := &s3.DeleteObjectInput{
 		Bucket: &bucket,
-		Key:    &objectKey,
+		Key:    &object,
 	}
 
 	result, err := s.Client.DeleteObject(input)
@@ -730,10 +728,9 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 		return err
 	}
 	for _, object := range objects.Contents {
-		objectKey := url.PathEscape(*object.Key)
 		input := &s3.DeleteObjectInput{
 			Bucket: &bucket,
-			Key:    aws.String(objectKey),
+			Key:    object.Key,
 		}
 		result, err := s.Client.DeleteObject(input)
 		if err != nil {
