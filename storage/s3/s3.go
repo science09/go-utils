@@ -25,7 +25,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // 12 retries works out to ~5 mins of total backoff time, though AWS randomizes
@@ -101,6 +100,7 @@ func NewAwsConfig(
 		regionName = "us-east-1"
 	}
 
+	/*
 	var httpClient *http.Client
 	if skipSSLVerification {
 		transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -121,6 +121,15 @@ func NewAwsConfig(
 			Timeout:   60 * time.Second,
 			Transport: transport,
 		}
+	}
+	 */
+	var httpClient *http.Client
+	if skipSSLVerification {
+		httpClient = &http.Client{Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		}}
+	} else {
+		httpClient = http.DefaultClient
 	}
 
 	awsConfig := &aws.Config{
