@@ -415,10 +415,11 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 	if err != nil {
 		return err
 	}
+	objectKey := url.QueryEscape(object)
 
 	input := &s3.DeleteObjectInput{
 		Bucket: &bucket,
-		Key:    &object,
+		Key:    &objectKey,
 	}
 
 	result, err := s.Client.DeleteObject(input)
