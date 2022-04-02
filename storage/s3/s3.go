@@ -103,28 +103,28 @@ func NewAwsConfig(
 	}
 
 	/*
-	var httpClient *http.Client
-	if skipSSLVerification {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.MaxIdleConns = 100
-		transport.MaxConnsPerHost = 100
-		transport.MaxIdleConnsPerHost = 100
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-		httpClient = &http.Client{
-			Timeout:   60 * time.Second,
-			Transport: transport,
+		var httpClient *http.Client
+		if skipSSLVerification {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.MaxIdleConns = 100
+			transport.MaxConnsPerHost = 100
+			transport.MaxIdleConnsPerHost = 100
+			transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+			httpClient = &http.Client{
+				Timeout:   60 * time.Second,
+				Transport: transport,
+			}
+		} else {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.MaxIdleConns = 100
+			transport.MaxConnsPerHost = 100
+			transport.MaxIdleConnsPerHost = 100
+			httpClient = &http.Client{
+				Timeout:   60 * time.Second,
+				Transport: transport,
+			}
 		}
-	} else {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.MaxIdleConns = 100
-		transport.MaxConnsPerHost = 100
-		transport.MaxIdleConnsPerHost = 100
-		httpClient = &http.Client{
-			Timeout:   60 * time.Second,
-			Transport: transport,
-		}
-	}
-	 */
+	*/
 	var httpClient *http.Client
 	if skipSSLVerification {
 		httpClient = &http.Client{Transport: &http.Transport{
@@ -894,32 +894,37 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 	if err != nil {
 		return err
 	}
+
+	deleteObjects := make([]*s3.ObjectIdentifier, 0)
 	for _, object := range objects.Contents {
-		if !strings.HasPrefix(*object.Key, *objects.Prefix) {
-			continue
-		}
-		input := &s3.DeleteObjectInput{
-			Bucket: &bucket,
-			Key:    object.Key,
-		}
+		deleteObjects = append(deleteObjects, &s3.ObjectIdentifier{
+			Key: object.Key,
+		})
+	}
 
-		if s.Cfg.Debug {
-			req, _ := s.Client.DeleteObjectRequest(input)
-			urlStr, err := req.Presign(15 * time.Minute)
-			if err != nil {
-				fmt.Printf("debug req presign err: %v\n", err)
-			} else {
-				fmt.Printf("debug req presign url string: [%s] \n", urlStr)
-			}
-		}
+	deleteObjectsInput := &s3.DeleteObjectsInput{
+		Bucket: &bucket,
+		Delete: &s3.Delete{
+			Objects: deleteObjects,
+		},
+	}
 
-		result, err := s.Client.DeleteObject(input)
+	if s.Cfg.Debug {
+		req, _ := s.Client.DeleteObjectsRequest(deleteObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
 		if err != nil {
-			return err
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
 		}
-		if s.Cfg.Debug {
-			fmt.Printf("DeleteObject result = %+v", result)
-		}
+	}
+
+	result, err := s.Client.DeleteObjects(deleteObjectsInput)
+	if err != nil {
+		return err
+	}
+	if s.Cfg.Debug {
+		fmt.Printf("DeleteObject result = %+v", result)
 	}
 	return nil
 }
