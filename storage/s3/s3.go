@@ -895,6 +895,10 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 		return err
 	}
 
+	if len(objects.Contents) == 0 {
+		return nil
+	}
+
 	deleteObjects := make([]*s3.ObjectIdentifier, 0)
 	for _, object := range objects.Contents {
 		deleteObjects = append(deleteObjects, &s3.ObjectIdentifier{
