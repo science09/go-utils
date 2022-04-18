@@ -10,6 +10,7 @@
 package s3
 
 import (
+	"bytes"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -99,6 +100,29 @@ func NewAwsConfig(
 		regionName = "us-east-1"
 	}
 
+	/*
+	var httpClient *http.Client
+	if skipSSLVerification {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.MaxIdleConns = 100
+		transport.MaxConnsPerHost = 100
+		transport.MaxIdleConnsPerHost = 100
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		httpClient = &http.Client{
+			Timeout:   60 * time.Second,
+			Transport: transport,
+		}
+	} else {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.MaxIdleConns = 100
+		transport.MaxConnsPerHost = 100
+		transport.MaxIdleConnsPerHost = 100
+		httpClient = &http.Client{
+			Timeout:   60 * time.Second,
+			Transport: transport,
+		}
+	}
+	 */
 	var httpClient *http.Client
 	if skipSSLVerification {
 		httpClient = &http.Client{Transport: &http.Transport{
@@ -168,6 +192,48 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 	return err
 }
 
+func (s *MethodBackendS3) StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error {
+	if !s.isValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	bucket, err := s.getBucket(dst)
+	if err != nil {
+		return err
+	}
+
+	key, err := s.getObject(dst)
+	if err != nil {
+		return err
+	}
+
+	readerBytes, err := ioutil.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+
+	err = s.autoCreateBucket(bucket)
+	if err != nil {
+		return err
+	}
+
+	input := &s3.PutObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+		Body:   bytes.NewReader(readerBytes),
+	}
+
+	result, err := s.Client.PutObject(input)
+	if err != nil {
+		return err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("PubObject result = %+v", result)
+	}
+	return err
+}
+
 func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileMode) error {
 	if !s.isValidSchema(src) {
 		return comm.ErrTypeInvalidSchema
@@ -213,6 +279,37 @@ func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileM
 	}
 
 	return err
+}
+
+func (s *MethodBackendS3) GetFileInfo(src string) (comm.FileInfo, error) {
+	if !s.isValidSchema(src) {
+		return comm.FileInfo{}, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	key, err := s.getObject(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	input := &s3.GetObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
+	}
+	result, err := s.Client.GetObject(input)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+
+	if s.Cfg.Debug {
+		fmt.Printf("getObject result = %+v", result)
+	}
+	return comm.FileInfo{
+		Name:     strings.Split(key, comm.SLASH)[len(strings.Split(key, comm.SLASH))-1],
+		ModeTime: *result.LastModified,
+		Size:     *result.ContentLength,
+	}, nil
 }
 
 func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
@@ -383,7 +480,7 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 }
 
 func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
-	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/")
+	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/") + "/"
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
@@ -401,7 +498,7 @@ func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) er
 		return err
 	}
 	for _, localDirItem := range localDirItems {
-		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal+"/"))
+		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
 		dst := fmt.Sprintf("S3://%s/%s", dstBucket, dstObjectKey)
 		err = s.StoreFile(localDirItem, dst, 0644)
 		if err != nil {
@@ -432,7 +529,7 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	if err != nil {
 		return err
 	}
-	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH)+comm.SLASH
+	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
 	err = os.MkdirAll(dstDirLocal, 0755)
 	if err != nil {
 		return err
@@ -521,7 +618,9 @@ func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
 	}
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
-		objectNames = append(objectNames, *object.Key)
+		if !strings.HasSuffix(*object.Key, comm.SLASH) {
+			objectNames = append(objectNames, bucket+comm.SLASH+*object.Key)
+		}
 	}
 	return objectNames, nil
 }
@@ -546,15 +645,63 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH)+comm.SLASH
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	distinctItemNames := make(map[string]bool)
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
 		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if objectSuffix == "" {
+			continue
+		}
 		if len(objectSuffixParts) == 1 {
-			objectNames = append(objectNames, objectSuffixParts[0])
+			distinctItemNames[objectSuffixParts[0]] = true
+			continue
 		} else {
-			objectNames = append(objectNames, objectSuffixParts[0]+"/")
+			distinctItemNames[objectSuffixParts[0]+"/"] = true
+			continue
+		}
+	}
+	for key, _ := range distinctItemNames {
+		objectNames = append(objectNames, key)
+	}
+	return objectNames, nil
+}
+
+func (s *MethodBackendS3) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	objectNames := make([]comm.FileInfo, 0)
+	for _, object := range objects.Contents {
+		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
+		if objectSuffix == "" {
+			continue
+		}
+		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if len(objectSuffixParts) == 1 {
+			objectNames = append(objectNames, comm.FileInfo{
+				Name:     objectSuffixParts[0],
+				ModeTime: *object.LastModified,
+				Size:     *object.Size,
+			})
 		}
 	}
 	return objectNames, nil
@@ -603,7 +750,7 @@ func (s *MethodBackendS3) isValidSchema(resource string) bool {
 		return false
 	}
 
-	return schema == comm.SCHEMA_TYPE_S3
+	return strings.ToUpper(schema) == comm.SCHEMA_TYPE_S3
 }
 
 func (s *MethodBackendS3) isFileExist(localFile string) bool {

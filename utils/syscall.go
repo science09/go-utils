@@ -99,7 +99,7 @@ func CopyFile(src, dst string) error {
 			return err
 		}
 	}
-	fmt.Printf("copy file : %s %s", src, dst)
+	logging.Debug().Str("src",src).Str("dst",dst).Msg("copy file success")
 	return err
 }
 
