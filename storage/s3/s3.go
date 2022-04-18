@@ -24,7 +24,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 )
 
 // 12 retries works out to ~5 mins of total backoff time, though AWS randomizes
@@ -101,28 +103,28 @@ func NewAwsConfig(
 	}
 
 	/*
-	var httpClient *http.Client
-	if skipSSLVerification {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.MaxIdleConns = 100
-		transport.MaxConnsPerHost = 100
-		transport.MaxIdleConnsPerHost = 100
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-		httpClient = &http.Client{
-			Timeout:   60 * time.Second,
-			Transport: transport,
+		var httpClient *http.Client
+		if skipSSLVerification {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.MaxIdleConns = 100
+			transport.MaxConnsPerHost = 100
+			transport.MaxIdleConnsPerHost = 100
+			transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+			httpClient = &http.Client{
+				Timeout:   60 * time.Second,
+				Transport: transport,
+			}
+		} else {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.MaxIdleConns = 100
+			transport.MaxConnsPerHost = 100
+			transport.MaxIdleConnsPerHost = 100
+			httpClient = &http.Client{
+				Timeout:   60 * time.Second,
+				Transport: transport,
+			}
 		}
-	} else {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.MaxIdleConns = 100
-		transport.MaxConnsPerHost = 100
-		transport.MaxIdleConnsPerHost = 100
-		httpClient = &http.Client{
-			Timeout:   60 * time.Second,
-			Transport: transport,
-		}
-	}
-	 */
+	*/
 	var httpClient *http.Client
 	if skipSSLVerification {
 		httpClient = &http.Client{Transport: &http.Transport{
@@ -164,21 +166,32 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 		return err
 	}
 
-	f, err := os.Open(localFilePath)
-	if err != nil {
-		return err
+	input := &s3.PutObjectInput{
+		Bucket: &bucket,
+		Key:    &key,
 	}
-	defer f.Close()
+	if s.Cfg.Debug {
+		req, _ := s.Client.PutObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
+	if !strings.HasSuffix(localFilePath, comm.SLASH) {
+		f, err := os.Open(localFilePath)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		input.Body = f
+	}
 
 	err = s.autoCreateBucket(bucket)
 	if err != nil {
 		return err
-	}
-
-	input := &s3.PutObjectInput{
-		Bucket: &bucket,
-		Key:    &key,
-		Body:   f,
 	}
 
 	result, err := s.Client.PutObject(input)
@@ -223,6 +236,16 @@ func (s *MethodBackendS3) StoreFileFromReader(reader io.Reader, dst string, perm
 		Body:   bytes.NewReader(readerBytes),
 	}
 
+	if s.Cfg.Debug {
+		req, _ := s.Client.PutObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	result, err := s.Client.PutObject(input)
 	if err != nil {
 		return err
@@ -256,6 +279,16 @@ func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileM
 	input := &s3.GetObjectInput{
 		Bucket: &bucket,
 		Key:    &key,
+	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.GetObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
 	}
 
 	result, err := s.Client.GetObject(input)
@@ -297,6 +330,17 @@ func (s *MethodBackendS3) GetFileInfo(src string) (comm.FileInfo, error) {
 		Bucket: &bucket,
 		Key:    &key,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.GetObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	result, err := s.Client.GetObject(input)
 	if err != nil {
 		return comm.FileInfo{}, err
@@ -330,6 +374,16 @@ func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
 	input := &s3.GetObjectInput{
 		Bucket: &bucket,
 		Key:    &key,
+	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.GetObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
 	}
 
 	result, err := s.Client.GetObject(input)
@@ -368,6 +422,16 @@ func (s *MethodBackendS3) CopyFile(src string, dst string) error {
 		Bucket:     &dstBucket,
 		Key:        &dstObject,
 		CopySource: &srcObjWithBucket,
+	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.CopyObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
 	}
 
 	result, err := s.Client.CopyObject(input)
@@ -426,6 +490,16 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 	}
 
 	if s.Cfg.Debug {
+		req, _ := s.Client.DeleteObjectRequest(input)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
+	if s.Cfg.Debug {
 		fmt.Printf("DeleteObject result = %+v", result)
 	}
 	return nil
@@ -435,6 +509,8 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	if !s.isValidSchema(srcDir) || !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
+	srcDir = comm.ToDirPath(srcDir)
+	dstDir = comm.ToDirPath(dstDir)
 	srcBucket, err := s.getBucket(srcDir)
 	if err != nil {
 		return err
@@ -447,6 +523,7 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 	if err != nil {
 		return err
 	}
+
 	dstObjectDirKey, err := s.getObject(dstDir)
 	if err != nil {
 		return err
@@ -455,19 +532,45 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 		Bucket: &srcBucket,
 		Prefix: &srcObjectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	srcObjects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return err
 	}
-	srcObjectsPrefix := fmt.Sprintf("%s/", *srcObjects.Prefix)
+	srcObjectsPrefix := comm.ToDirPath(*srcObjects.Prefix)
 	for _, srcObject := range srcObjects.Contents {
+		srcObjectSuffix := strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix)
+		if srcObjectSuffix == *srcObject.Key {
+			continue
+		}
 		srcObjectKey := fmt.Sprintf("%s/%s", srcBucket, *srcObject.Key)
-		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix))
+		dstObjectKey := fmt.Sprintf("%s%s", dstObjectDirKey, srcObjectSuffix)
 		input := &s3.CopyObjectInput{
 			Bucket:     &dstBucket,
 			CopySource: &srcObjectKey,
 			Key:        &dstObjectKey,
 		}
+
+		if s.Cfg.Debug {
+			req, _ := s.Client.CopyObjectRequest(input)
+			urlStr, err := req.Presign(15 * time.Minute)
+			if err != nil {
+				fmt.Printf("debug req presign err: %v\n", err)
+			} else {
+				fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+			}
+		}
+
 		result, err := s.Client.CopyObject(input)
 		if err != nil {
 			return err
@@ -480,10 +583,11 @@ func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
 }
 
 func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
-	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/") + "/"
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
+	srcDirLocal = comm.ToDirPath(srcDirLocal)
+	dstDir = comm.ToDirPath(dstDir)
 	dstBucket, err := s.getBucket(dstDir)
 	if err != nil {
 		return err
@@ -498,7 +602,7 @@ func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) er
 		return err
 	}
 	for _, localDirItem := range localDirItems {
-		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
+		dstObjectKey := fmt.Sprintf("%s%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal))
 		dst := fmt.Sprintf("S3://%s/%s", dstBucket, dstObjectKey)
 		err = s.StoreFile(localDirItem, dst, 0644)
 		if err != nil {
@@ -525,11 +629,22 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 		Bucket: &bucket,
 		Prefix: &objectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	srcObjects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return err
 	}
-	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*srcObjects.Prefix)
 	err = os.MkdirAll(dstDirLocal, 0755)
 	if err != nil {
 		return err
@@ -537,26 +652,32 @@ func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) e
 	for _, object := range srcObjects.Contents {
 		srcObjectKey := fmt.Sprintf("%s/%s", bucket, *object.Key)
 		dstPathSuffix := strings.TrimPrefix(*object.Key, prefix)
-		dstPathSuffixParts := strings.Split(dstPathSuffix, comm.SLASH)
-		if len(dstPathSuffixParts) > 1 {
-			pathSlice := make([]string, len(dstPathSuffixParts)-1)
-			copy(pathSlice, dstPathSuffixParts[0:len(dstPathSuffixParts)-1])
-			middlePath := filepath.Join(pathSlice...)
-			err = os.MkdirAll(filepath.Join(dstDirLocal, middlePath), 0755)
+		dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
+		// if path end with "/", mkdir
+		if strings.HasSuffix(srcObjectKey, comm.SLASH) {
+			err = os.MkdirAll(dstFullPath, 0755)
 			if err != nil {
 				return err
 			}
-			dstFullPath := filepath.Join(dstDirLocal, middlePath, dstPathSuffixParts[len(dstPathSuffixParts)-1])
+			continue
+		}
+		slashIndex := strings.LastIndex(dstPathSuffix, comm.SLASH)
+		// if suffix does not contain "/", just get file
+		if slashIndex == -1 {
 			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
 			if err != nil {
 				return err
 			}
-		} else {
-			dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
-			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
-			if err != nil {
-				return err
-			}
+			continue
+		}
+		// if suffix contains "/", mkdir parent dir and get file
+		err = os.MkdirAll(filepath.Join(dstDirLocal, dstPathSuffix[0:slashIndex]), 0755)
+		if err != nil {
+			return err
+		}
+		err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
+		if err != nil {
+			return err
 		}
 	}
 	return nil
@@ -612,6 +733,17 @@ func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
 		Bucket: &bucket,
 		Prefix: &objectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	objects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return nil, err
@@ -641,11 +773,22 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 		Bucket: &bucket,
 		Prefix: &objectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	objects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*objects.Prefix)
 	distinctItemNames := make(map[string]bool)
 	objectNames := make([]string, 0)
 	for _, object := range objects.Contents {
@@ -665,6 +808,7 @@ func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
 	for key, _ := range distinctItemNames {
 		objectNames = append(objectNames, key)
 	}
+	sort.Strings(objectNames)
 	return objectNames, nil
 }
 
@@ -684,11 +828,22 @@ func (s *MethodBackendS3) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, 
 		Bucket: &bucket,
 		Prefix: &objectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	objects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return nil, err
 	}
-	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH) + comm.SLASH
+	prefix := comm.ToDirPath(*objects.Prefix)
 	objectNames := make([]comm.FileInfo, 0)
 	for _, object := range objects.Contents {
 		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
@@ -711,6 +866,7 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 	if !s.isValidSchema(dstDir) {
 		return comm.ErrTypeInvalidSchema
 	}
+	dstDir = comm.ToDirPath(dstDir)
 	bucket, err := s.getBucket(dstDir)
 	if err != nil {
 		return err
@@ -723,22 +879,56 @@ func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
 		Bucket: &bucket,
 		Prefix: &objectDirKey,
 	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.ListObjectsRequest(listObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
+		if err != nil {
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
+		}
+	}
+
 	objects, err := s.Client.ListObjects(listObjectsInput)
 	if err != nil {
 		return err
 	}
+
+	if len(objects.Contents) == 0 {
+		return nil
+	}
+
+	deleteObjects := make([]*s3.ObjectIdentifier, 0)
 	for _, object := range objects.Contents {
-		input := &s3.DeleteObjectInput{
-			Bucket: &bucket,
-			Key:    object.Key,
-		}
-		result, err := s.Client.DeleteObject(input)
+		deleteObjects = append(deleteObjects, &s3.ObjectIdentifier{
+			Key: object.Key,
+		})
+	}
+
+	deleteObjectsInput := &s3.DeleteObjectsInput{
+		Bucket: &bucket,
+		Delete: &s3.Delete{
+			Objects: deleteObjects,
+		},
+	}
+
+	if s.Cfg.Debug {
+		req, _ := s.Client.DeleteObjectsRequest(deleteObjectsInput)
+		urlStr, err := req.Presign(15 * time.Minute)
 		if err != nil {
-			return err
+			fmt.Printf("debug req presign err: %v\n", err)
+		} else {
+			fmt.Printf("debug req presign url string: [%s] \n", urlStr)
 		}
-		if s.Cfg.Debug {
-			fmt.Printf("DeleteObject result = %+v", result)
-		}
+	}
+
+	result, err := s.Client.DeleteObjects(deleteObjectsInput)
+	if err != nil {
+		return err
+	}
+	if s.Cfg.Debug {
+		fmt.Printf("DeleteObject result = %+v", result)
 	}
 	return nil
 }
