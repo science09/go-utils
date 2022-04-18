@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,9 +11,9 @@ package storage
 
 import (
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
-	"github.com/apulis/sdk/go-utils/storage/file"
-	"github.com/apulis/sdk/go-utils/storage/s3"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage/file"
+	"github.com/apulisai/sdk/go-utils/storage/s3"
 	"io"
 	"os"
 )
@@ -132,4 +132,14 @@ type Method interface {
 	 * @Param dst 需要删除的目录，必须是带schema格式
 	 */
 	Mkdir(dstDir string) error
+	/*
+	 * @Desc 查询目录下及其子目录所有文件
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirFilesAll(dstDir string) ([]string, error)
+	/*
+	 * @Desc 查询目录下一级目录所有条目（文件或目录）
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirItems(dstDir string) ([]string, error)
 }

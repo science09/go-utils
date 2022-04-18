@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -12,8 +12,8 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage"
-	"github.com/apulis/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
 )
 
 // ./test_get -src="FILE:///data1/123/helloworld.txt" -dst="/data/helloworld.txt"

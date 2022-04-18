@@ -3,7 +3,7 @@ package utils
 import (
 	"errors"
 	"fmt"
-	"github.com/apulis/sdk/go-utils/logging"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"io"
 	"io/ioutil"
 	"os"

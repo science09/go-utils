@@ -1,13 +1,11 @@
-module github.com/apulis/sdk/go-utils
+module github.com/apulisai/sdk/go-utils
 
 go 1.16
 
 require (
 	github.com/Shopify/sarama v1.19.0
 	github.com/Shopify/toxiproxy v2.1.4+incompatible // indirect
-	github.com/aws/aws-sdk-go-v2 v1.5.0
-	github.com/aws/aws-sdk-go-v2/config v1.2.0
-	github.com/aws/aws-sdk-go-v2/service/s3 v1.7.0
+	github.com/aws/aws-sdk-go v1.43.13
 	github.com/eapache/go-resiliency v1.2.0 // indirect
 	github.com/eapache/go-xerial-snappy v0.0.0-20180814174437-776d5712da21 // indirect
 	github.com/eapache/queue v1.1.0 // indirect
@@ -21,5 +19,4 @@ require (
 	github.com/rcrowley/go-metrics v0.0.0-20201227073835-cf1acfcdf475 // indirect
 	github.com/rs/zerolog v1.22.0
 	github.com/streadway/amqp v1.0.0
-	github.com/stretchr/testify v1.5.1 // indirect
 )

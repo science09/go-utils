@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,7 +11,7 @@ package file
 
 import (
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
 	"io"
 	"io/ioutil"
 	"os"
@@ -379,6 +379,41 @@ func (s *MethodBackendFile) DeleteDir(dstDir string, force bool) error {
 	} else {
 		return syscall.Rmdir(dstDirPath)
 	}
+}
+
+func (s *MethodBackendFile) ListDirFilesAll(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	return comm.FilePathWalkDir(dstDirPath, false)
+}
+
+func (s *MethodBackendFile) ListDirItems(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := ioutil.ReadDir(dstDirPath)
+	if err != nil {
+		return nil, err
+	}
+	resp := make([]string, 0)
+	for _, content := range contents {
+		// TODO soft link ?
+		if content.IsDir() {
+			resp = append(resp, content.Name()+"/")
+		} else {
+			resp = append(resp, content.Name())
+		}
+	}
+	return resp, nil
 }
 
 // internal function

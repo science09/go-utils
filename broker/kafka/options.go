@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -12,8 +12,8 @@ package kafka
 import (
 	"context"
 	"github.com/Shopify/sarama"
-	"github.com/apulis/sdk/go-utils/broker"
-	"github.com/apulis/sdk/go-utils/logging"
+	"github.com/apulisai/sdk/go-utils/broker"
+	"github.com/apulisai/sdk/go-utils/logging"
 )
 
 var (

@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -10,23 +10,32 @@
 package s3
 
 import (
-	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
-	_ "github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
+	"github.com/aws/aws-sdk-go/aws"
+	"github.com/aws/aws-sdk-go/aws/credentials"
+	"github.com/aws/aws-sdk-go/aws/session"
+	"github.com/aws/aws-sdk-go/service/s3"
 	"io"
 	"io/ioutil"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
+// 12 retries works out to ~5 mins of total backoff time, though AWS randomizes
+// the backoff to some extent so it may be as low as 4 or as high as 8 minutes
+const maxRetries = 12
+
 type MethodBackendS3 struct {
-	Client *s3.Client
+	Client *s3.S3
 	Cfg    comm.HandlerCfg
 }
 
+/*
 func (s *MethodBackendS3) Init(cfg comm.HandlerCfg) error {
 	s.Cfg = cfg
 
@@ -39,6 +48,81 @@ func (s *MethodBackendS3) Init(cfg comm.HandlerCfg) error {
 
 	s.Client = s3.NewFromConfig(s3config)
 	return nil
+}
+*/
+
+func (s *MethodBackendS3) Init(cfg comm.HandlerCfg) error {
+	awsConfig := NewAwsConfig(
+		cfg.S3Conf.AccessKey,
+		cfg.S3Conf.SecretKey,
+		"",
+		"us-east-1",
+		cfg.S3Conf.Endpoint,
+		true,
+		true,
+	)
+	sess, err := session.NewSession(awsConfig)
+	if err != nil {
+		return errors.New(fmt.Sprintf("create s3 session failed: %v", err))
+	}
+	s.Client = s3.New(sess, awsConfig)
+	result, err := s.Client.ListBuckets(nil)
+	if err != nil {
+		return errors.New(fmt.Sprintf("Unable to list buckets, %v", err))
+	}
+	fmt.Println("S3 client is successful")
+	fmt.Println("S3 Buckets:")
+	for _, b := range result.Buckets {
+		fmt.Printf("* %s created on %s\n", aws.StringValue(b.Name), aws.TimeValue(b.CreationDate))
+	}
+	return nil
+}
+
+func NewAwsConfig(
+	accessKey string,
+	secretKey string,
+	sessionToken string,
+	regionName string,
+	endpoint string,
+	disableSSL bool,
+	skipSSLVerification bool,
+) *aws.Config {
+	var creds *credentials.Credentials
+
+	if accessKey == "" && secretKey == "" {
+		creds = credentials.AnonymousCredentials
+	} else {
+		creds = credentials.NewStaticCredentials(accessKey, secretKey, sessionToken)
+	}
+
+	if len(regionName) == 0 {
+		regionName = "us-east-1"
+	}
+
+	var httpClient *http.Client
+	if skipSSLVerification {
+		httpClient = &http.Client{Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		}}
+	} else {
+		httpClient = http.DefaultClient
+	}
+
+	awsConfig := &aws.Config{
+		Region:           aws.String(regionName),
+		Credentials:      creds,
+		S3ForcePathStyle: aws.Bool(true),
+		MaxRetries:       aws.Int(maxRetries),
+		DisableSSL:       aws.Bool(disableSSL),
+		HTTPClient:       httpClient,
+	}
+
+	if len(endpoint) != 0 {
+		endpoint := fmt.Sprintf("%s", endpoint)
+		awsConfig.Endpoint = &endpoint
+	}
+
+	return awsConfig
 }
 
 func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.FileMode) error {
@@ -73,7 +157,7 @@ func (s *MethodBackendS3) StoreFile(localFilePath string, dst string, perm os.Fi
 		Body:   f,
 	}
 
-	result, err := s.Client.PutObject(context.TODO(), input)
+	result, err := s.Client.PutObject(input)
 	if err != nil {
 		return err
 	}
@@ -108,7 +192,7 @@ func (s *MethodBackendS3) GetFile(src string, dstLocalPath string, perm os.FileM
 		Key:    &key,
 	}
 
-	result, err := s.Client.GetObject(context.TODO(), input)
+	result, err := s.Client.GetObject(input)
 	if err != nil {
 		return err
 	}
@@ -151,7 +235,7 @@ func (s *MethodBackendS3) OpenFile(src string) (io.ReadCloser, error) {
 		Key:    &key,
 	}
 
-	result, err := s.Client.GetObject(context.TODO(), input)
+	result, err := s.Client.GetObject(input)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +273,7 @@ func (s *MethodBackendS3) CopyFile(src string, dst string) error {
 		CopySource: &srcObjWithBucket,
 	}
 
-	result, err := s.Client.CopyObject(context.TODO(), input)
+	result, err := s.Client.CopyObject(input)
 	if err != nil {
 		return err
 	}
@@ -201,6 +285,16 @@ func (s *MethodBackendS3) CopyFile(src string, dst string) error {
 }
 
 func (s *MethodBackendS3) MoveFile(src string, dst string) error {
+	/*
+		bucket, err := s.getBucket(dst)
+		if err != nil {
+			return err
+		}
+		err = s.autoCreateBucket(bucket)
+		if err != nil {
+			return err
+		}
+	*/
 	err := s.CopyFile(src, dst)
 	if err != nil {
 		return err
@@ -229,7 +323,7 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 		Key:    &object,
 	}
 
-	result, err := s.Client.DeleteObject(context.TODO(), input)
+	result, err := s.Client.DeleteObject(input)
 	if err != nil {
 		return err
 	}
@@ -241,27 +335,163 @@ func (s *MethodBackendS3) DeleteFile(dst string) error {
 }
 
 func (s *MethodBackendS3) CopyDir(srcDir string, dstDir string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	if !s.isValidSchema(srcDir) || !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+	srcBucket, err := s.getBucket(srcDir)
+	if err != nil {
+		return err
+	}
+	srcObjectDirKey, err := s.getObject(srcDir)
+	if err != nil {
+		return err
+	}
+	dstBucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return err
+	}
+	dstObjectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &srcBucket,
+		Prefix: &srcObjectDirKey,
+	}
+	srcObjects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return err
+	}
+	srcObjectsPrefix := fmt.Sprintf("%s/", *srcObjects.Prefix)
+	for _, srcObject := range srcObjects.Contents {
+		srcObjectKey := fmt.Sprintf("%s/%s", srcBucket, *srcObject.Key)
+		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(*srcObject.Key, srcObjectsPrefix))
+		input := &s3.CopyObjectInput{
+			Bucket:     &dstBucket,
+			CopySource: &srcObjectKey,
+			Key:        &dstObjectKey,
+		}
+		result, err := s.Client.CopyObject(input)
+		if err != nil {
+			return err
+		}
+		if s.Cfg.Debug {
+			fmt.Printf("DeleteObject result = %+v", result)
+		}
+	}
+	return nil
 }
 
 func (s *MethodBackendS3) CopyFromLocalDir(srcDirLocal string, dstDir string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	srcDirLocal = strings.TrimSuffix(srcDirLocal, "/")
+	if !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+	dstBucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return err
+	}
+	dstObjectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return err
+	}
+
+	localDirItems, err := comm.FilePathWalkDir(srcDirLocal, true)
+	if err != nil {
+		return err
+	}
+	for _, localDirItem := range localDirItems {
+		dstObjectKey := fmt.Sprintf("%s/%s", dstObjectDirKey, strings.TrimPrefix(localDirItem, srcDirLocal+"/"))
+		dst := fmt.Sprintf("S3://%s/%s", dstBucket, dstObjectKey)
+		err = s.StoreFile(localDirItem, dst, 0644)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
+// TODO srcDir better have a trailing SLASH
 func (s *MethodBackendS3) CopyFromRemoteDir(srcDir string, dstDirLocal string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	if !s.isValidSchema(srcDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(srcDir)
+	if err != nil {
+		return err
+	}
+	objectDirKey, err := s.getObject(srcDir)
+	if err != nil {
+		return err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	srcObjects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return err
+	}
+	prefix := strings.TrimSuffix(*srcObjects.Prefix, comm.SLASH)+comm.SLASH
+	err = os.MkdirAll(dstDirLocal, 0755)
+	if err != nil {
+		return err
+	}
+	for _, object := range srcObjects.Contents {
+		srcObjectKey := fmt.Sprintf("%s/%s", bucket, *object.Key)
+		dstPathSuffix := strings.TrimPrefix(*object.Key, prefix)
+		dstPathSuffixParts := strings.Split(dstPathSuffix, comm.SLASH)
+		if len(dstPathSuffixParts) > 1 {
+			pathSlice := make([]string, len(dstPathSuffixParts)-1)
+			copy(pathSlice, dstPathSuffixParts[0:len(dstPathSuffixParts)-1])
+			middlePath := filepath.Join(pathSlice...)
+			err = os.MkdirAll(filepath.Join(dstDirLocal, middlePath), 0755)
+			if err != nil {
+				return err
+			}
+			dstFullPath := filepath.Join(dstDirLocal, middlePath, dstPathSuffixParts[len(dstPathSuffixParts)-1])
+			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
+			if err != nil {
+				return err
+			}
+		} else {
+			dstFullPath := filepath.Join(dstDirLocal, dstPathSuffix)
+			err = s.GetFile(fmt.Sprintf("S3://%s", srcObjectKey), dstFullPath, 0644)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *MethodBackendS3) MoveDir(srcDir string, dstDir string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	err := s.CopyDir(srcDir, dstDir)
+	if err != nil {
+		return err
+	}
+	return s.DeleteDir(srcDir, true)
 }
 
 func (s *MethodBackendS3) MoveFromLocalDir(srcDirLocal string, dstDir string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	err := s.CopyFromLocalDir(srcDirLocal, dstDir)
+	if err != nil {
+		return err
+	}
+	err = os.RemoveAll(srcDirLocal)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *MethodBackendS3) MoveFromRemoteDir(srcDir string, dstDirLocal string) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	err := s.CopyFromRemoteDir(srcDir, dstDirLocal)
+	if err != nil {
+		return err
+	}
+	err = s.DeleteDir(srcDir, true)
+	return err
 }
 
 // 对S3来说，无需创建目录
@@ -269,8 +499,101 @@ func (s *MethodBackendS3) Mkdir(dstDir string) error {
 	return nil
 }
 
+func (s *MethodBackendS3) ListDirFilesAll(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	objectNames := make([]string, 0)
+	for _, object := range objects.Contents {
+		objectNames = append(objectNames, *object.Key)
+	}
+	return objectNames, nil
+}
+
+func (s *MethodBackendS3) ListDirItems(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.TrimSuffix(*objects.Prefix, comm.SLASH)+comm.SLASH
+	objectNames := make([]string, 0)
+	for _, object := range objects.Contents {
+		objectSuffix := strings.TrimPrefix(*object.Key, prefix)
+		objectSuffixParts := strings.Split(objectSuffix, comm.SLASH)
+		if len(objectSuffixParts) == 1 {
+			objectNames = append(objectNames, objectSuffixParts[0])
+		} else {
+			objectNames = append(objectNames, objectSuffixParts[0]+"/")
+		}
+	}
+	return objectNames, nil
+}
+
 func (s *MethodBackendS3) DeleteDir(dstDir string, force bool) error {
-	return fmt.Errorf("%v", comm.ErrTypeNotImplemented)
+	if !s.isValidSchema(dstDir) {
+		return comm.ErrTypeInvalidSchema
+	}
+	bucket, err := s.getBucket(dstDir)
+	if err != nil {
+		return err
+	}
+	objectDirKey, err := s.getObject(dstDir)
+	if err != nil {
+		return err
+	}
+	listObjectsInput := &s3.ListObjectsInput{
+		Bucket: &bucket,
+		Prefix: &objectDirKey,
+	}
+	objects, err := s.Client.ListObjects(listObjectsInput)
+	if err != nil {
+		return err
+	}
+	for _, object := range objects.Contents {
+		input := &s3.DeleteObjectInput{
+			Bucket: &bucket,
+			Key:    object.Key,
+		}
+		result, err := s.Client.DeleteObject(input)
+		if err != nil {
+			return err
+		}
+		if s.Cfg.Debug {
+			fmt.Printf("DeleteObject result = %+v", result)
+		}
+	}
+	return nil
 }
 
 // internal function
@@ -324,7 +647,7 @@ func (s *MethodBackendS3) autoCreateBucket(bucket string) error {
 		Bucket: &bucket,
 	}
 
-	result, err := s.Client.CreateBucket(context.TODO(), input)
+	result, err := s.Client.CreateBucket(input)
 	if err != nil {
 		return nil
 	}
