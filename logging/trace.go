@@ -7,10 +7,10 @@ import (
 	"github.com/rs/zerolog"
 )
 
-const traceId = "traceId"
-const spanId = "spanId"
+const traceId = "Traceid"
+const spanId = "Spanid"
 
-var traceIdKeys = []string{"X-B3-Traceid", "X-Request-ID"}
+var traceIdKeys = []string{"Traceid", "X-B3-Traceid", "X-Request-ID"}
 
 type traceLogger struct {
 	logger zerolog.Logger
@@ -32,8 +32,8 @@ func Trace() gin.HandlerFunc {
 			// 没有则创建
 			traceId = uuid.New().String()
 		}
-		ctx.Set("traceId", traceId)
-		ctx.Request.Header.Set("traceId", traceId)
+		ctx.Set("Traceid", traceId)
+		ctx.Request.Header.Set("Traceid", traceId)
 		ctx.Next()
 	}
 }
