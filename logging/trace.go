@@ -33,7 +33,7 @@ func Trace() gin.HandlerFunc {
 			traceId = uuid.New().String()
 		}
 		ctx.Set("traceId", traceId)
-		ctx.Header("traceId", traceId)
+		ctx.Request.Header.Set("traceId", traceId)
 		ctx.Next()
 	}
 }
