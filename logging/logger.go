@@ -26,7 +26,7 @@ var logger zerolog.Logger
 func init() {
 	zerolog.CallerSkipFrameCount = 3
 	zerolog.TimeFieldFormat = timeFormat
-
+	zerolog.TimestampFieldName = "datetime"
 	logger = zerolog.New(os.Stdout).With().Timestamp().Logger()
 }
 
