@@ -41,21 +41,21 @@ func Trace() gin.HandlerFunc {
 func (l *traceLogger) Debug() *zerolog.Event {
 	traceID := traceIdFromCtx(l.ctx)
 	spanID := spanIdFromCtx(l.ctx)
-	return logger.Debug().Caller().Str(goroutineId, GetGoroutineId()).
+	return logger.Debug().Str("time", Timer()).Str("caller", Caller()).
 		Str(traceId, traceID).Str(spanId, spanID)
 }
 
 func (l *traceLogger) Info() *zerolog.Event {
 	traceID := traceIdFromCtx(l.ctx)
 	spanID := spanIdFromCtx(l.ctx)
-	return logger.Info().Caller().Str(goroutineId, GetGoroutineId()).
+	return logger.Info().Str("time", Timer()).Str("caller", Caller()).
 		Str(traceId, traceID).Str(spanId, spanID)
 }
 
 func (l *traceLogger) Warn() *zerolog.Event {
 	traceID := traceIdFromCtx(l.ctx)
 	spanID := spanIdFromCtx(l.ctx)
-	return logger.Warn().Caller().Str(goroutineId, GetGoroutineId()).
+	return logger.Warn().Str("time", Timer()).Str("caller", Caller()).
 		Str(traceId, traceID).Str(spanId, spanID)
 }
 
@@ -63,7 +63,7 @@ func (l *traceLogger) Error(err error) *zerolog.Event {
 	traceID := traceIdFromCtx(l.ctx)
 	spanID := spanIdFromCtx(l.ctx)
 
-	return logger.Err(err).Caller().Str(goroutineId, GetGoroutineId()).
+	return logger.Err(err).Str("time", Timer()).Str("caller", Caller()).
 		Str(traceId, traceID).Str(spanId, spanID)
 }
 
@@ -71,7 +71,7 @@ func (l *traceLogger) Fatal() *zerolog.Event {
 	traceID := traceIdFromCtx(l.ctx)
 	spanID := spanIdFromCtx(l.ctx)
 
-	return logger.Fatal().Caller().Str(goroutineId, GetGoroutineId()).
+	return logger.Fatal().Str("time", Timer()).Str("caller", Caller()).
 		Str(traceId, traceID).Str(spanId, spanID)
 }
 
