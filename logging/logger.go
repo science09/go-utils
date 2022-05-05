@@ -37,23 +37,23 @@ func SetOutput(w io.Writer) zerolog.Logger {
 }
 
 func Debug() *zerolog.Event {
-	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
+	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
 }
 
 func Info() *zerolog.Event {
-	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
+	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
 }
 
 func Warn() *zerolog.Event {
-	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
+	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
 }
 
 func Error(err error) *zerolog.Event {
-	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
+	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
 }
 
 func Fatal() *zerolog.Event {
-	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
+	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
 }
 
 //后续接入了链路追踪，可以从ctx里面取出来
