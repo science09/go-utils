@@ -16,18 +16,19 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"time"
 )
 
 const timeFormat = "2006-01-02 15:04:05"
-const goroutineId = "goroutineId"
+const trace = "traceId"
 
 var logger zerolog.Logger
 
 func init() {
 	zerolog.CallerSkipFrameCount = 3
 	zerolog.TimeFieldFormat = timeFormat
-	zerolog.TimestampFieldName = "datetime"
-	logger = zerolog.New(os.Stdout).With().Timestamp().Logger()
+
+	logger = zerolog.New(os.Stdout).With().Logger()
 }
 
 func SetOutput(w io.Writer) zerolog.Logger {
@@ -36,23 +37,23 @@ func SetOutput(w io.Writer) zerolog.Logger {
 }
 
 func Debug() *zerolog.Event {
-	return logger.Debug().Caller().Str(goroutineId, GetGoroutineId())
+	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
 }
 
 func Info() *zerolog.Event {
-	return logger.Info().Caller().Str(goroutineId, GetGoroutineId())
+	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
 }
 
 func Warn() *zerolog.Event {
-	return logger.Warn().Caller().Str(goroutineId, GetGoroutineId())
+	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
 }
 
 func Error(err error) *zerolog.Event {
-	return logger.Err(err).Caller().Str(goroutineId, GetGoroutineId())
+	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
 }
 
 func Fatal() *zerolog.Event {
-	return logger.Fatal().Caller()
+	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", Caller())
 }
 
 //后续接入了链路追踪，可以从ctx里面取出来
@@ -67,4 +68,17 @@ func GetGID() uint64 {
 	b = b[:bytes.IndexByte(b, ' ')]
 	n, _ := strconv.ParseUint(string(b), 10, 64)
 	return n
+}
+func Caller() string {
+	pc, _, line, ok := runtime.Caller(2)
+	if !ok {
+		return ""
+	}
+	fileName := runtime.FuncForPC(pc).Name()
+	funcMsg := fileName + ":" + strconv.Itoa(line)
+	return funcMsg
+}
+
+func Timer() string {
+	return time.Now().Format(timeFormat)
 }
