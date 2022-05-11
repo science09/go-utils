@@ -11,18 +11,22 @@ package logging
 
 import (
 	"bytes"
-	"github.com/rs/zerolog"
+	"fmt"
 	"io"
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/rs/zerolog"
 )
 
 const timeFormat = "2006-01-02 15:04:05"
 const trace = "traceId"
 
 var logger zerolog.Logger
+var filePrefixSkip int
 
 func init() {
 	zerolog.CallerSkipFrameCount = 3
@@ -36,24 +40,28 @@ func SetOutput(w io.Writer) zerolog.Logger {
 	return logger
 }
 
+func SetFilePrefixSkip(val int) {
+	filePrefixSkip = val
+}
+
 func Debug() *zerolog.Event {
-	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
+	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Info() *zerolog.Event {
-	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
+	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Warn() *zerolog.Event {
-	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
+	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Error(err error) *zerolog.Event {
-	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
+	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Fatal() *zerolog.Event {
-	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Caller()
+	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 //后续接入了链路追踪，可以从ctx里面取出来
@@ -69,14 +77,29 @@ func GetGID() uint64 {
 	n, _ := strconv.ParseUint(string(b), 10, 64)
 	return n
 }
-func Caller() string {
-	pc, _, line, ok := runtime.Caller(2)
+func caller(prefixSkip int) string {
+	_, file, line, ok := runtime.Caller(2)
 	if !ok {
 		return ""
 	}
-	fileName := runtime.FuncForPC(pc).Name()
-	funcMsg := fileName + ":" + strconv.Itoa(line)
-	return funcMsg
+	// fmt.Printf("file:%v line:%v\n", file, line)
+	var b strings.Builder
+	if prefixSkip > 0 {
+		fileFields := strings.Split(file, "/")
+		for idx, fileField := range fileFields {
+			if idx < prefixSkip+1 {
+				continue
+			}
+			if idx > prefixSkip+1 {
+				b.WriteString("/")
+			}
+			b.WriteString(fileField)
+		}
+	} else {
+		b.WriteString(file)
+	}
+	b.WriteString(fmt.Sprintf(":%v", line))
+	return b.String()
 }
 
 func Timer() string {
