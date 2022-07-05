@@ -12,6 +12,7 @@ package comm
 import (
 	"errors"
 	"fmt"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,7 @@ func IsRemoteResource(resource string) bool {
 func GetSchema(resource string) (string, error) {
 	parts := strings.Split(resource, REMOTE_RESOURCE_SCHEMA_IDENTITY)
 	if len(parts) != 2 {
+		logging.Error(errors.New("")).Msgf("invalid resource path = [%s]", resource)
 		return "", fmt.Errorf("invalid resource path = [%s]", resource)
 	}
 	return parts[0], nil

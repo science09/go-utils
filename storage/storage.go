@@ -11,6 +11,7 @@ package storage
 
 import (
 	"fmt"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"github.com/apulisai/sdk/go-utils/storage/comm"
 	"github.com/apulisai/sdk/go-utils/storage/file"
 	"github.com/apulisai/sdk/go-utils/storage/s3"
@@ -37,7 +38,9 @@ func New(schemaType string) (*Storage, error) {
 
 	_, ok := MethodBackendMap[schemaType]
 	if !ok {
-		return nil, fmt.Errorf("unknow schema = [%s]", schemaType)
+		err := fmt.Errorf("unknow schema = [%s]", schemaType)
+		logging.Error(err)
+		return nil, err
 	}
 
 	s.Handler = MethodBackendMap[schemaType]
