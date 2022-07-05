@@ -3,7 +3,7 @@ package utils
 import (
 	"errors"
 	"fmt"
-	"github.com/apulis/sdk/go-utils/logging"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"io"
 	"io/ioutil"
 	"os"
@@ -99,7 +99,7 @@ func CopyFile(src, dst string) error {
 			return err
 		}
 	}
-	fmt.Printf("copy file : %s %s", src, dst)
+	logging.Debug().Str("src",src).Str("dst",dst).Msg("copy file success")
 	return err
 }
 
@@ -206,4 +206,23 @@ func IsEmpty(path string) (bool, error) {
 		return true, nil
 	}
 	return false, nil
+}
+
+func RemoveContents(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	names, err := d.Readdirnames(-1)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		err = os.RemoveAll(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

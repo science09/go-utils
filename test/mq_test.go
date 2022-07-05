@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,9 +11,9 @@ package main
 
 import (
 	"fmt"
-	"github.com/apulis/sdk/go-utils/broker"
-	_ "github.com/apulis/sdk/go-utils/broker/kafka"
-	"github.com/apulis/sdk/go-utils/broker/rabbitmq"
+	"github.com/apulisai/sdk/go-utils/broker"
+	_ "github.com/apulisai/sdk/go-utils/broker/kafka"
+	"github.com/apulisai/sdk/go-utils/broker/rabbitmq"
 	"os"
 	"time"
 )

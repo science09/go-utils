@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,9 +11,10 @@ package storage
 
 import (
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
-	"github.com/apulis/sdk/go-utils/storage/file"
-	"github.com/apulis/sdk/go-utils/storage/s3"
+	"github.com/apulisai/sdk/go-utils/logging"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage/file"
+	"github.com/apulisai/sdk/go-utils/storage/s3"
 	"io"
 	"os"
 )
@@ -37,7 +38,9 @@ func New(schemaType string) (*Storage, error) {
 
 	_, ok := MethodBackendMap[schemaType]
 	if !ok {
-		return nil, fmt.Errorf("unknow schema = [%s]", schemaType)
+		err := fmt.Errorf("unknow schema = [%s]", schemaType)
+		logging.Error(err)
+		return nil, err
 	}
 
 	s.Handler = MethodBackendMap[schemaType]
@@ -57,12 +60,25 @@ type Method interface {
 	 */
 	StoreFile(localFilePath string, dst string, perm os.FileMode) error
 	/*
+	 * @Desc  store file from local to destination;
+	 *        destination may be local file or S3 on aws due to dst schema
+	 * @Param reader 文件的 Reader
+	 * @Param dst           存储目的地（本地文件、S3、etc.）, dst必须是带schema的格式
+	 * @Param perm          目标文件的权限
+	 */
+	StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error
+	/*
 	 * @Desc  获取文件到本地，从src获取到本地dst; src必须是带schema格式
 	 * @Param src 源文件
 	 * @Param dstLocalPath 目标文件，本地文件
 	 * @Param perm 目标文件权限
 	 */
 	GetFile(src string, dstLocalPath string, perm os.FileMode) error
+	/*
+	 * @Desc  获取文件信息; src必须是带schema格式
+	 * @Param src 源文件
+	 */
+	GetFileInfo(src string) (comm.FileInfo, error)
 	/*
 	 * @Desc  打开文件，src必须是带schema格式，注意调用方拷贝完需要自行调用Close释放资源
 	 * @Param src 源文件
@@ -132,4 +148,19 @@ type Method interface {
 	 * @Param dst 需要删除的目录，必须是带schema格式
 	 */
 	Mkdir(dstDir string) error
+	/*
+	 * @Desc 查询目录下及其子目录所有文件
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirFilesAll(dstDir string) ([]string, error)
+	/*
+	 * @Desc 查询目录下一级目录所有条目（文件或目录）
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirItems(dstDir string) ([]string, error)
+	/*
+	 * @Desc 查询目录下一级目录所有文件的文件信息（目录会被忽略）
+	 * @Param dstDir 查询目录，必须是带schema格式
+	 */
+	ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error)
 }

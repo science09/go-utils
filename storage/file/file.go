@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //
-// Copyright (c) 2019-present Apulis Technology (Shenzhen) Incorporated. All Rights Reserved
+// Copyright (c) 2019-present ApulisAI Technology (Shenzhen) Incorporated. All Rights Reserved
 //
 //
 // Distributed under the MIT License (http://opensource.org/licenses/MIT)
@@ -11,7 +11,7 @@ package file
 
 import (
 	"fmt"
-	"github.com/apulis/sdk/go-utils/storage/comm"
+	"github.com/apulisai/sdk/go-utils/storage/comm"
 	"io"
 	"io/ioutil"
 	"os"
@@ -60,6 +60,38 @@ func (s *MethodBackendFile) StoreFile(localFilePath string, dst string, perm os.
 	return nil
 }
 
+func (s *MethodBackendFile) StoreFileFromReader(reader io.Reader, dst string, perm os.FileMode) error {
+	if !s.isValidSchema(dst) {
+		return comm.ErrTypeInvalidSchema
+	}
+
+	dstFile, err := comm.GetSchemaFile(dst)
+	if err != nil {
+		return err
+	}
+
+	if s.isFileExist(dstFile) {
+		return comm.ErrTypeDstFileExist
+	}
+
+	err = s.autoMkdir(dst)
+	if err != nil {
+		return err
+	}
+
+	input, err := ioutil.ReadAll(reader)
+	if err != nil {
+		return err
+	}
+
+	err = ioutil.WriteFile(dstFile, input, perm)
+	if err != nil {
+		return fmt.Errorf("%v", err)
+	}
+
+	return nil
+}
+
 func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.FileMode) error {
 	if !s.isValidSchema(src) {
 		return comm.ErrTypeInvalidSchema
@@ -86,6 +118,54 @@ func (s *MethodBackendFile) GetFile(src string, dstLocalPath string, perm os.Fil
 	}
 
 	return nil
+}
+
+func (s *MethodBackendFile) GetFileInfo(src string) (comm.FileInfo, error) {
+	if !s.isValidSchema(src) {
+		return comm.FileInfo{}, comm.ErrTypeInvalidSchema
+	}
+
+	srcFile, err := comm.GetSchemaFile(src)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	fileInfo, err := os.Stat(srcFile)
+	if err != nil {
+		return comm.FileInfo{}, err
+	}
+	return comm.FileInfo{
+		Name:     fileInfo.Name(),
+		ModeTime: fileInfo.ModTime(),
+		Size:     fileInfo.Size(),
+	}, nil
+}
+
+func (s *MethodBackendFile) ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := ioutil.ReadDir(dstDirPath)
+	if err != nil {
+		return nil, err
+	}
+	resp := make([]comm.FileInfo, 0)
+	for _, content := range contents {
+		// TODO soft link ?
+		if content.IsDir() {
+			continue
+		} else {
+			resp = append(resp, comm.FileInfo{
+				Name:     content.Name(),
+				ModeTime: content.ModTime(),
+				Size:     content.Size(),
+			})
+		}
+	}
+	return resp, nil
 }
 
 func (s *MethodBackendFile) OpenFile(src string) (io.ReadCloser, error) {
@@ -379,6 +459,41 @@ func (s *MethodBackendFile) DeleteDir(dstDir string, force bool) error {
 	} else {
 		return syscall.Rmdir(dstDirPath)
 	}
+}
+
+func (s *MethodBackendFile) ListDirFilesAll(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	return comm.FilePathWalkDir(dstDirPath, false)
+}
+
+func (s *MethodBackendFile) ListDirItems(dstDir string) ([]string, error) {
+	if !s.isValidSchema(dstDir) {
+		return nil, comm.ErrTypeInvalidSchema
+	}
+	dstDirPath, err := comm.GetSchemaFile(dstDir)
+	if err != nil {
+		return nil, err
+	}
+	contents, err := ioutil.ReadDir(dstDirPath)
+	if err != nil {
+		return nil, err
+	}
+	resp := make([]string, 0)
+	for _, content := range contents {
+		// TODO soft link ?
+		if content.IsDir() {
+			resp = append(resp, content.Name()+"/")
+		} else {
+			resp = append(resp, content.Name())
+		}
+	}
+	return resp, nil
 }
 
 // internal function
