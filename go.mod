@@ -14,6 +14,8 @@ require (
 	github.com/golang/protobuf v1.4.2
 	github.com/golang/snappy v0.0.3 // indirect
 	github.com/google/uuid v1.1.1
+	github.com/nats-io/nats-server/v2 v2.8.4
+	github.com/nats-io/nats.go v1.16.0
 	github.com/oxtoacart/bpool v0.0.0-20190530202638-03653db5a59c
 	github.com/pierrec/lz4 v2.6.0+incompatible // indirect
 	github.com/rcrowley/go-metrics v0.0.0-20201227073835-cf1acfcdf475 // indirect
