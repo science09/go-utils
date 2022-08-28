@@ -2,7 +2,9 @@ package aeds
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
+	"google.golang.org/protobuf/proto"
 	"log"
 	"time"
 )
@@ -18,13 +20,25 @@ const (//extension json field name
 const (
 	// default json structured data
 	AEDS_EVENT_CONTENT_JSON  AEDS_EVENT_CONTENTTYPE = "application/json"
+	// xml structured data
+	AEDS_EVENT_CONTENT_XML   AEDS_EVENT_CONTENTTYPE = "application/xml"
+	// protobuf binary data
+	AEDS_EVENT_CONTENT_PROTOBUF AEDS_EVENT_CONTENTTYPE = "application/x-protobuf"
 	// text string
 	AEDS_EVENT_CONTENT_TEXT  AEDS_EVENT_CONTENTTYPE = "text/plain"
 	// binary data
 	AEDS_EVENT_CONTENT_BINARY AEDS_EVENT_CONTENTTYPE = "application/octet-stream"
 )
 
-
+/*
+     Event is the basic structure defined for this sdk to be used as data passed from producers to consumers .
+     AEDS wraps events as specific proto bindings based on well-known MQ like systems : nats,rabbitmq,kafka etc ,
+user event specific payload is wrapped as binary bytes within the data fields defined in `Event.data` .
+     Users can use their own encoders and decoders to do marshal and unmarhal between in-memory object and bytes .
+     Of course `json` is the most commonly used format and conform to cloudevents specification completely .
+     But you can chose to use other formats to transfer data more effectively from producers to consumers as you like ,
+this may not conform to cloudevent ,but if both producers and consumers use this sdk,the detail will no need to be concerned .
+*/
 type Event struct {
 	/* required fields: conform to cloud events
              source:   identify producer module name , id etc
@@ -77,9 +91,35 @@ func (evt*Event)SetTimestamp(t time.Time)*Event{
 
 // use json.Encode as user data encoder
 func (evt*Event)SetData(data interface{},schema string)*Event{
-	 evt.Data,_ = json.Marshal(data)
+	 var err error
+	 if evt.Data,err = json.Marshal(data);err != nil{
+	 	log.Printf("aeds marshal json error:%+v !",err)
+	 	return nil
+	 }
 	 evt.DataSchema=schema
 	 evt.DataContentType=AEDS_EVENT_CONTENT_JSON
+	 return evt
+}
+// use xml.Encode as user data encoder
+func (evt*Event)SetDataXML(data interface{},schema string)*Event{
+	 var err error
+	 if evt.Data,_ = xml.Marshal(data);err != nil{
+		 log.Printf("aeds marshal xml error:%+v !",err)
+		 return nil
+	 }
+	 evt.DataSchema = schema
+	 evt.DataContentType=AEDS_EVENT_CONTENT_XML
+	 return evt
+}
+// use proto.Encode as user data encoder
+func (evt*Event)SetDataProtobuf(data proto.Message,schema string)*Event{
+	 var err error
+	 if evt.Data,_ = proto.Marshal(data);err != nil{
+		log.Printf("aeds marshal protobuf error:%+v !",err)
+		return nil
+	 }
+	 evt.DataSchema = string(data.ProtoReflect().Descriptor().FullName())
+	 evt.DataContentType=AEDS_EVENT_CONTENT_PROTOBUF
 	 return evt
 }
 
@@ -113,6 +153,13 @@ func (evt*Event)IsUserDataText()bool{
 func (evt*Event)IsUserDataBinary()bool{
 	 return evt.DataContentType == AEDS_EVENT_CONTENT_BINARY
 }
+func (evt*Event)IsUserDataXml()bool{
+	 return evt.DataContentType == AEDS_EVENT_CONTENT_XML
+}
+func (evt*Event)IsUserDataProtobuf()bool{
+	 return evt.DataContentType == AEDS_EVENT_CONTENT_PROTOBUF
+}
+
 
 // use json.Decode as user data decoder
 func (evt*Event)FetchData(data interface{}) error {
@@ -121,6 +168,24 @@ func (evt*Event)FetchData(data interface{}) error {
 	}
 	return json.Unmarshal(evt.Data,data)
 }
+// use xml.Decode as user data decoder
+func (evt*Event)FetchDataXml(data interface{})error{
+	if !evt.IsUserDataXml(){
+		return errors.New("event payload contenttype is not xml !!!")
+	}
+	return xml.Unmarshal(evt.Data,data)
+}
+// use proto.Decode as user data decoder
+func (evt*Event)FetchDataProtobuf(message proto.Message)error{
+	if !evt.IsUserDataProtobuf(){
+		return errors.New("event payload contenttype is not protobuf !!!")
+	}
+	if evt.DataSchema != string(message.ProtoReflect().Descriptor().FullName()){
+		return errors.New("event payload protobuf schema mismatch !!!")
+	}
+	return  proto.Unmarshal(evt.Data,message)
+}
+// use proto.Decode as user data decoder
 // fetch as string
 func (evt*Event)FetchText() (string,error){
 	if !evt.IsUserDataText(){

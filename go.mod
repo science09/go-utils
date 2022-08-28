@@ -19,4 +19,5 @@ require (
 	github.com/rcrowley/go-metrics v0.0.0-20201227073835-cf1acfcdf475 // indirect
 	github.com/rs/zerolog v1.22.0
 	github.com/streadway/amqp v1.0.0
+	google.golang.org/protobuf v1.23.0
 )

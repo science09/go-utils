@@ -23,15 +23,35 @@ const (
 )
 
 var ErrConnInvalidDialer = errors.New("aeds invalid dialer config !")
-var ErrConnTimeout       = errors.New("aeds connect timeout !")
 var ErrConnAccessDeny    = errors.New("aeds connect access deny !")
 var ErrNotImplement      = errors.New("aeds not implement yet !")
+// no access to write message to specific topic
+var ErrPublishAccessDeny   = errors.New("aeds publish topic access deny !")
+// no access to read message from specific topic
+var ErrSubscribeAccessDeny = errors.New("aeds subscribe topic access deny !")
 
+
+// usually return from a non-block read call !
+var ErrNoMessage           = errors.New("aeds read message EOF !")
+// only network timeout , can retry
+var ErrNetworkTimeout       = errors.New("aeds connect timeout !")
 
 type ConnectionHandler interface {
-	 OnConnect()
-	 OnDisconnect()
-	 OnReconnect()
+	 OnConnect(client EventBusClient)
+	 OnDisconnect(client EventBusClient)
+	 OnReconnect(client EventBusClient)
+}
+
+type EventIdGenerator interface {
+	 //get next publisher id , should be thread-safe
+	 Next() string
+}
+
+type EventDataCodec interface {
+	 //user event data encoder
+	 Encode(data interface{})([]byte,error)
+	 //user event data decoder
+	 Decode([]byte)(interface{},error)
 }
 
 // common aeds driver connection configurations
@@ -67,6 +87,12 @@ type SubscriberOptions struct{
 
 }
 
+type PublisherOptions struct {
+	 source string
+	 nextId EventIdGenerator
+	 codec  EventDataCodec
+}
+
 func NewOptions(dialer *EventBusDialer)*Options{
 	 return &Options{
 	 	EventBusDialer:*dialer,
@@ -88,17 +114,27 @@ func (opt*Options)Monitor(handler ConnectionHandler)*Options{
 	 return opt
 }
 
+func NewPublisherOptions()*PublisherOptions{
+	 return &PublisherOptions{}
+}
+func (opt*PublisherOptions)Source(source string)*PublisherOptions{
+	opt.source=source
+	return opt
+}
+func (opt*PublisherOptions)EventIdGenarator(gen EventIdGenerator)*PublisherOptions{
+	opt.nextId=gen
+	return opt
+}
+func (opt*PublisherOptions)Codec(codec EventDataCodec)*PublisherOptions{
+	opt.codec=codec
+	return opt
+}
 
-func ErrIsInvalidDialer(err error)bool{
-	 return errors.Is(err,ErrConnInvalidDialer)
+// may retry read message next times
+func ErrIsNoMessage(err error) bool{
+	return errors.Is(err,ErrNoMessage)
 }
-func ErrIsConnTimeout(err error)bool{
-	 return errors.Is(err,ErrConnTimeout)
+// may retry operations next times
+func ErrIsNetworkTimeout(err error) bool{
+	return errors.Is(err,ErrNetworkTimeout)
 }
-func ErrIsConnAccessDeny(err error)bool{
-	 return errors.Is(err,ErrConnAccessDeny)
-}
-func ErrIsNotImplement(err error)bool{
-	 return errors.Is(err,ErrNotImplement)
-}
-
