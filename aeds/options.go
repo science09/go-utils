@@ -22,6 +22,21 @@ const (
 	AEDS_DRIVER_KAFKA    = "kafka"
 )
 
+type AEDS_CONSUMER_START_POLICY int
+type AEDS_RETENTION_POLICY      int
+
+const (
+	AEDS_CONSUMER_START_ALL       AEDS_CONSUMER_START_POLICY = 0
+	AEDS_CONSUMER_START_SEQUENCE  AEDS_CONSUMER_START_POLICY = 1
+	AEDS_CONSUMER_START_AFTER_TIME AEDS_CONSUMER_START_POLICY = 2
+)
+
+const (
+	AEDS_RETENTION_LIMITS     AEDS_RETENTION_POLICY = 0
+	AEDS_RETENTION_INTEREST   AEDS_RETENTION_POLICY = 1
+	AEDS_RETENTION_WORK_QUEUE AEDS_RETENTION_POLICY = 2
+)
+
 var ErrConnInvalidDialer = errors.New("aeds invalid dialer config !")
 var ErrConnAccessDeny    = errors.New("aeds connect access deny !")
 var ErrNotImplement      = errors.New("aeds not implement yet !")
@@ -84,13 +99,34 @@ type Options struct{
 }
 
 type SubscriberOptions struct{
-
+	 // may contains wildcast topic to match events
+	 topic string
+	 // if not empty , all consumers make queue group to consume events
+	 queue string
+	 // if not empty , will make durable subscribers
+	 consumerName string
+	 // consume events from start sequence
+	 startSequence uint64
+	 // consume events from start time
+	 startAfter   time.Time
+	 //@TODO: support other strategy to start read message ???
+	 deliverPolicy AEDS_CONSUMER_START_POLICY
+	 //default need user explicit or implict ack when finish handle the event
+	 //autoAck occur when event reach user code
+	 autoAck      bool
+	 //install user handler to do event processor
+	 handler EventHandler
 }
 
 type PublisherOptions struct {
+	 // all source identifier to be used
 	 source string
+	 // id  generator for this publisher, if not set , will use a autoincrement strategy
 	 nextId EventIdGenerator
-	 codec  EventDataCodec
+	 // pub default need ack
+	 disableAck bool
+	 // ack wait time
+	 ackWait time.Duration
 }
 
 func NewOptions(dialer *EventBusDialer)*Options{
@@ -125,8 +161,40 @@ func (opt*PublisherOptions)EventIdGenarator(gen EventIdGenerator)*PublisherOptio
 	opt.nextId=gen
 	return opt
 }
-func (opt*PublisherOptions)Codec(codec EventDataCodec)*PublisherOptions{
-	opt.codec=codec
+
+func (opt*PublisherOptions)DisableAck()*PublisherOptions{
+	opt.disableAck=true
+	return opt
+}
+func (opt*PublisherOptions)EnableAck(wait time.Duration)*PublisherOptions{
+	opt.disableAck=false
+	opt.ackWait=wait
+	return opt
+}
+
+func NewSubscriberOptions(topic string)*SubscriberOptions{
+	return &SubscriberOptions{
+		topic:topic,
+		deliverPolicy: AEDS_CONSUMER_START_ALL,
+	}
+}
+
+func (opt*SubscriberOptions)Queue(queue string)*SubscriberOptions{
+	opt.queue=queue
+	return opt
+}
+func (opt*SubscriberOptions)Consumer(consumer string)*SubscriberOptions{
+	opt.consumerName=consumer
+	return opt
+}
+func (opt*SubscriberOptions)StartBySequence(sequence uint64)*SubscriberOptions{
+	opt.deliverPolicy= AEDS_CONSUMER_START_SEQUENCE
+	opt.startSequence=sequence
+	return opt
+}
+func (opt*SubscriberOptions)StartAfter(t time.Time)*SubscriberOptions{
+	opt.deliverPolicy = AEDS_CONSUMER_START_AFTER_TIME
+	opt.startAfter = t
 	return opt
 }
 
