@@ -66,19 +66,26 @@ type Event struct {
 	AEDSOrgnization  string
 }
 
-func NewEvent(source,id,eventType string)*Event{
-	 if len(source) == 0 || len(id) == 0 || len(eventType) == 0 {
-	 	log.Fatalf("invalid event required fields !!!")
-	 	return nil
-	 }
+
+func NewEvent(topic string)*Event{
 	 return &Event{
-		Source:     source,
-		ID:         id,
-		Type:       eventType,
+		Type:       topic,
 		Time:       time.Now(),
 	 }
 }
 
+func (evt*Event)Topic()string{
+	  return evt.Type
+}
+
+func (evt*Event)SetSource(source string)*Event{
+	  evt.Source = source
+	  return evt
+}
+func (evt*Event)SetSourceId(id string)*Event{
+	  evt.ID = id
+	  return evt
+}
 func(evt*Event)SetSubject(subj string)*Event{
 	 evt.Subject=subj
 	 return evt

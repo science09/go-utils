@@ -52,21 +52,17 @@ var ErrNoMessage           = errors.New("aeds read message EOF !")
 var ErrNetworkTimeout       = errors.New("aeds connect timeout !")
 
 type ConnectionHandler interface {
-	 OnConnect(client EventBusClient)
+	 //disconnect callback
 	 OnDisconnect(client EventBusClient)
+	 //reconnect success callback
 	 OnReconnect(client EventBusClient)
+	 //abort to close
+	 OnClose(client EventBusClient)
 }
 
 type EventIdGenerator interface {
 	 //get next publisher id , should be thread-safe
-	 Next() string
-}
-
-type EventDataCodec interface {
-	 //user event data encoder
-	 Encode(data interface{})([]byte,error)
-	 //user event data decoder
-	 Decode([]byte)(interface{},error)
+	 NextId() string
 }
 
 // common aeds driver connection configurations
@@ -101,8 +97,8 @@ type Options struct{
 type SubscriberOptions struct{
 	 // may contains wildcast topic to match events
 	 topic string
-	 // if not empty , all consumers make queue group to consume events
-	 queue string
+	// if not empty , all consumers make group to consume events
+	 workGroup string
 	 // if not empty , will make durable subscribers
 	 consumerName string
 	 // consume events from start sequence
@@ -116,6 +112,8 @@ type SubscriberOptions struct{
 	 autoAck      bool
 	 //install user handler to do event processor
 	 handler EventHandler
+	 //if provided ,u can fetch user event data directly
+	 codec EventDataCodec
 }
 
 type PublisherOptions struct {
@@ -127,6 +125,8 @@ type PublisherOptions struct {
 	 disableAck bool
 	 // ack wait time
 	 ackWait time.Duration
+	 // if provided,u can publish user event data directly
+	 codec EventDataCodec
 }
 
 func NewOptions(dialer *EventBusDialer)*Options{
@@ -171,6 +171,10 @@ func (opt*PublisherOptions)EnableAck(wait time.Duration)*PublisherOptions{
 	opt.ackWait=wait
 	return opt
 }
+func (opt*PublisherOptions)Codec(encode EventDataCodec)*PublisherOptions{
+	opt.codec = encode
+	return opt
+}
 
 func NewSubscriberOptions(topic string)*SubscriberOptions{
 	return &SubscriberOptions{
@@ -179,8 +183,8 @@ func NewSubscriberOptions(topic string)*SubscriberOptions{
 	}
 }
 
-func (opt*SubscriberOptions)Queue(queue string)*SubscriberOptions{
-	opt.queue=queue
+func (opt*SubscriberOptions)WorkGroup(group string)*SubscriberOptions{
+	opt.workGroup =group
 	return opt
 }
 func (opt*SubscriberOptions)Consumer(consumer string)*SubscriberOptions{
@@ -195,6 +199,10 @@ func (opt*SubscriberOptions)StartBySequence(sequence uint64)*SubscriberOptions{
 func (opt*SubscriberOptions)StartAfter(t time.Time)*SubscriberOptions{
 	opt.deliverPolicy = AEDS_CONSUMER_START_AFTER_TIME
 	opt.startAfter = t
+	return opt
+}
+func (opt*SubscriberOptions)Codec(decode EventDataCodec)*SubscriberOptions{
+	opt.codec = decode
 	return opt
 }
 
