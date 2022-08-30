@@ -22,19 +22,24 @@ const (
 	AEDS_DRIVER_KAFKA    = "kafka"
 )
 
-type AEDS_CONSUMER_START_POLICY int
-type AEDS_RETENTION_POLICY      int
+type AEDS_CONSUMER_DELIVER_POLICY int
+type AEDS_RETENTION_POLICY         int
+type AEDS_RETENTION_DISCARD_POLICY int
 
 const (
-	AEDS_CONSUMER_START_ALL       AEDS_CONSUMER_START_POLICY = 0
-	AEDS_CONSUMER_START_SEQUENCE  AEDS_CONSUMER_START_POLICY = 1
-	AEDS_CONSUMER_START_AFTER_TIME AEDS_CONSUMER_START_POLICY = 2
+	AEDS_CONSUMER_START_ALL        AEDS_CONSUMER_DELIVER_POLICY = 0
+	AEDS_CONSUMER_START_SEQUENCE   AEDS_CONSUMER_DELIVER_POLICY = 1
+	AEDS_CONSUMER_START_AFTER_TIME AEDS_CONSUMER_DELIVER_POLICY = 2
 )
 
 const (
+	//this will be the default
 	AEDS_RETENTION_LIMITS     AEDS_RETENTION_POLICY = 0
 	AEDS_RETENTION_INTEREST   AEDS_RETENTION_POLICY = 1
 	AEDS_RETENTION_WORK_QUEUE AEDS_RETENTION_POLICY = 2
+
+	AEDS_RETENTION_DISCARD_OLD  AEDS_RETENTION_DISCARD_POLICY = 0
+	AEDS_RETENTION_DISCARD_NEW  AEDS_RETENTION_DISCARD_POLICY = 1
 )
 
 var ErrConnInvalidDialer = errors.New("aeds invalid dialer config !")
@@ -106,7 +111,7 @@ type SubscriberOptions struct{
 	 // consume events from start time
 	 startAfter   time.Time
 	 //@TODO: support other strategy to start read message ???
-	 deliverPolicy AEDS_CONSUMER_START_POLICY
+	 deliverPolicy AEDS_CONSUMER_DELIVER_POLICY
 	 //default need user explicit or implict ack when finish handle the event
 	 //autoAck occur when event reach user code
 	 autoAck      bool
@@ -114,6 +119,8 @@ type SubscriberOptions struct{
 	 handler EventHandler
 	 //if provided ,u can fetch user event data directly
 	 codec EventDataCodec
+	 // will configure queue or stream before actually subscribtion
+	 queue* RetentionPolicy
 }
 
 type PublisherOptions struct {
@@ -127,6 +134,31 @@ type PublisherOptions struct {
 	 ackWait time.Duration
 	 // if provided,u can publish user event data directly
 	 codec EventDataCodec
+	 // will configure queue or stream before actually publish event
+	 queue* RetentionPolicy
+}
+
+type RetentionPolicy struct{
+	 //maximum time preserved
+	 MaxAge time.Duration
+	 //maximum bytes in queue or stream
+	 MaxBytes uint64
+	 //maximum messages in queue or stream
+	 MaxMsgs  uint64
+	 //maximum message size per message
+	 MaxMsgSize uint64
+	 //limit,intetrest,workqueue
+	 Retention  AEDS_RETENTION_POLICY
+	 //discard old or deny new messages
+	 Discard    AEDS_RETENTION_DISCARD_POLICY
+	 //The window within which to track duplicate
+	 DeDuplicate time.Duration
+	 //queue name or stream name , should not empty [a-zA-Z0-9_-]
+	 QueueName   string
+	 //binding topics to this queue,conform to topic name convention
+	 BindTopics  []string
+	 //true indicate store messages in disk
+	 Persist     *bool
 }
 
 func NewOptions(dialer *EventBusDialer)*Options{
@@ -175,6 +207,11 @@ func (opt*PublisherOptions)Codec(encode EventDataCodec)*PublisherOptions{
 	opt.codec = encode
 	return opt
 }
+func (opt*PublisherOptions)QueueConfig(queue*RetentionPolicy)*PublisherOptions{
+	opt.queue = &RetentionPolicy{}
+	*opt.queue = *queue
+	return opt
+}
 
 func NewSubscriberOptions(topic string)*SubscriberOptions{
 	return &SubscriberOptions{
@@ -203,6 +240,11 @@ func (opt*SubscriberOptions)StartAfter(t time.Time)*SubscriberOptions{
 }
 func (opt*SubscriberOptions)Codec(decode EventDataCodec)*SubscriberOptions{
 	opt.codec = decode
+	return opt
+}
+func (opt*SubscriberOptions)QueueConfig(queue*RetentionPolicy)*SubscriberOptions{
+	opt.queue = &RetentionPolicy{}
+	*opt.queue = *queue
 	return opt
 }
 

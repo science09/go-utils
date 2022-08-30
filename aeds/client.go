@@ -31,7 +31,12 @@ type EventBusClient interface {
 	CreateSubscriber(handler EventHandler,options*SubscriberOptions)(Subscriber,error)
 	//create pull subscriber
 	CreatePullSubscriber(options*SubscriberOptions)(PullSubscriber,error)
+	//layer MQ based driver name
+	DriverName()
+	//remove queue and all its associate consumers
+	RemoveQueue() error
 }
+
 // a virtual channel can publish any message within
 type Publisher interface {
 	 //previously options set
