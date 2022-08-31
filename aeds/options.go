@@ -25,6 +25,7 @@ const (
 type AEDS_CONSUMER_DELIVER_POLICY int
 type AEDS_RETENTION_POLICY         int
 type AEDS_RETENTION_DISCARD_POLICY int
+type AEDS_RETENTION_PERSIST_POLICY int
 
 const (
 	AEDS_CONSUMER_START_ALL        AEDS_CONSUMER_DELIVER_POLICY = 0
@@ -40,6 +41,9 @@ const (
 
 	AEDS_RETENTION_DISCARD_OLD  AEDS_RETENTION_DISCARD_POLICY = 0
 	AEDS_RETENTION_DISCARD_NEW  AEDS_RETENTION_DISCARD_POLICY = 1
+
+	AEDS_RETENTION_MEM_ONLY     AEDS_RETENTION_PERSIST_POLICY = 0
+	AEDS_RETENTION_PERSIST_FILE AEDS_RETENTION_PERSIST_POLICY = 1
 )
 
 var ErrConnInvalidDialer = errors.New("aeds invalid dialer config !")
@@ -158,7 +162,7 @@ type RetentionPolicy struct{
 	 //binding topics to this queue,conform to topic name convention
 	 BindTopics  []string
 	 //true indicate store messages in disk
-	 Persist     *bool
+	 Persist     AEDS_RETENTION_PERSIST_POLICY
 }
 
 func NewOptions(dialer *EventBusDialer)*Options{
