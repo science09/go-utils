@@ -34,7 +34,7 @@ type EventBusClient interface {
 	//layer MQ based driver name
 	DriverName()
 	//remove queue and all its associate consumers
-	RemoveQueue() error
+	RemoveQueue(queue string) error
 }
 
 // a virtual channel can publish any message within
