@@ -125,7 +125,11 @@ func (evt*Event)SetDataProtobuf(data proto.Message,schema string)*Event{
 		log.Printf("aeds marshal protobuf error:%+v !",err)
 		return nil
 	 }
-	 evt.DataSchema = string(data.ProtoReflect().Descriptor().FullName())
+	 if len(schema) == 0{
+		 evt.DataSchema = string(data.ProtoReflect().Descriptor().FullName())
+	 }else{
+	 	 evt.DataSchema=schema
+	 }
 	 evt.DataContentType=AEDS_EVENT_CONTENT_PROTOBUF
 	 return evt
 }
@@ -183,11 +187,14 @@ func (evt*Event)FetchDataXml(data interface{})error{
 	return xml.Unmarshal(evt.Data,data)
 }
 // use proto.Decode as user data decoder
-func (evt*Event)FetchDataProtobuf(message proto.Message)error{
+func (evt*Event)FetchDataProtobuf(message proto.Message,schema string)error{
 	if !evt.IsUserDataProtobuf(){
 		return errors.New("event payload contenttype is not protobuf !!!")
 	}
-	if evt.DataSchema != string(message.ProtoReflect().Descriptor().FullName()){
+	if len(schema) == 0{
+		schema = string(message.ProtoReflect().Descriptor().FullName())
+	}
+	if evt.DataSchema != schema{
 		return errors.New("event payload protobuf schema mismatch !!!")
 	}
 	return  proto.Unmarshal(evt.Data,message)

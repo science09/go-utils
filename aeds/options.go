@@ -163,6 +163,8 @@ type RetentionPolicy struct{
 	 BindTopics  []string
 	 //true indicate store messages in disk
 	 Persist     AEDS_RETENTION_PERSIST_POLICY
+	 //limit max consumers for this queue or stream
+	 MaxConsumers int
 }
 
 func NewOptions(dialer *EventBusDialer)*Options{

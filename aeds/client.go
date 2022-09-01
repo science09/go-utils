@@ -20,6 +20,8 @@ const (
 	 EVENT_HANDLE_INPROGRESS EventHandleResult = 3
 )
 
+type UserPubOpt func(*Event)
+
 type EventBusClient interface {
 	//gracefully shutdown connection
 	Drain() error
@@ -52,9 +54,9 @@ type Publisher interface {
 	 //when no need used ,close this publish channel
 	 Close()
 	 //if set encoder options , user data can be published directly without deal with internal Event structure
-	 UserPub(topic string,data interface{}) error
+	 UserPub(topic string,data interface{},opts...UserPubOpt) error
 	 //publish user data directly
-	 UserPubAsync(topic string,data interface{},callback UserPubCallback)
+	 UserPubAsync(topic string,data interface{},callback UserPubCallback,opts...UserPubOpt)
 }
 
 type Subscriber interface {
@@ -114,3 +116,18 @@ type Msg interface {
 	 Sequence()uint64
 }
 
+func UserPubEventId(id string) UserPubOpt{
+     return func(event *Event) {
+	     event.ID = id
+     }
+}
+func UserPubEventTime(t time.Time)UserPubOpt{
+	 return func(event*Event){
+	 	event.Time=t
+	 }
+}
+func UserPubEventSubject(subject string)UserPubOpt{
+	 return func(event*Event){
+	 	event.Subject=subject
+	 }
+}
