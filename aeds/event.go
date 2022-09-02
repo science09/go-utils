@@ -10,6 +10,7 @@ import (
 )
 
 type AEDS_EVENT_CONTENTTYPE string
+type AEDS_TOPIC_BUILDER     string
 
 const (//extension json field name
 	AEDS_EVENT_BUS_NAME   = "aedseventbusname"
@@ -67,15 +68,19 @@ type Event struct {
 }
 
 
-func NewEvent(topic string)*Event{
+func NewEvent()*Event{
 	 return &Event{
-		Type:       topic,
 		Time:       time.Now(),
 	 }
 }
 
 func (evt*Event)Topic()string{
 	  return evt.Type
+}
+
+func (evt*Event)SetTopic(topic string)*Event{
+	 evt.Type=topic
+	 return evt
 }
 
 func (evt*Event)SetSource(source string)*Event{
@@ -213,6 +218,40 @@ func (evt*Event)FetchBinary()([]byte,error){
 		return nil,errors.New("event payload contenttype is not binary !!!")
 	}
 	return evt.Data,nil
+}
+
+//helper function to build hirarchy topics
+func TopicBuilder()*AEDS_TOPIC_BUILDER{
+	 topic := ""
+	 return (*AEDS_TOPIC_BUILDER)(&topic)
+}
+func (topic*AEDS_TOPIC_BUILDER)Add(token string)*AEDS_TOPIC_BUILDER{
+	 if len(*topic) == 0{
+	 	*topic=AEDS_TOPIC_BUILDER(token)
+	 }else{
+	 	*topic += AEDS_TOPIC_BUILDER("." + token)
+	 }
+	 return topic
+}
+//match single any token
+func (topic*AEDS_TOPIC_BUILDER)AddAny()*AEDS_TOPIC_BUILDER{
+	if len(*topic) == 0{
+		*topic=AEDS_TOPIC_BUILDER("*")
+	}else{
+		*topic += AEDS_TOPIC_BUILDER(".*")
+	}
+	return topic
+}
+//match all tokens left
+func (topic*AEDS_TOPIC_BUILDER)AddAll()string{
+	if len(*topic) == 0{
+		return ">"
+	}else{
+		return string(*topic) + ".>"
+	}
+}
+func (topic*AEDS_TOPIC_BUILDER)Topic()string{
+	return string(*topic)
 }
 
 // user can chose to decode buffer as your own decoder directly according to DataSchema & DataContentType fields
