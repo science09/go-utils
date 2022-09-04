@@ -44,7 +44,7 @@ type Publisher interface {
 	 //previously options set
 	 Options() PublisherOptions
 	 //synchronous  publish
-	 Publish(topic string,event*Event) error
+	 Publish(topic string,event*Event) PubAck
 	 //asynchronous publish
 	 PublishAsync(topic string,event*Event,callback PubCallback)
 	 //synchronous request
@@ -54,11 +54,11 @@ type Publisher interface {
 	 //when no need used ,close this publish channel
 	 Close()
 	 //if set encoder options , user data can be published directly without deal with internal Event structure
-	 UserPub(topic string,data interface{},opts...UserPubOpt) error
+	 UserPub(topic string,data interface{},opts...UserPubOpt) PubAck
 	 //publish user data directly
 	 UserPubAsync(topic string,data interface{},callback UserPubCallback,opts...UserPubOpt)
 }
-
+// binding to a specific queue or stream
 type Subscriber interface {
 	 //installed topic listener
 	 Topic()   string
@@ -68,13 +68,17 @@ type Subscriber interface {
 	 Drain()
 	 //unsubscribe immediately
 	 Close()
+	 //real-time queue/stream info from server
+	 RTState() (*RetentionState,error)
 }
 
 type PullSubscriber interface {
 	 //common subscriber interface
 	 Subscriber
 	 //fetch event manually , and do ack asynchronously
-	 FetchEvent(timeout time.Duration)(Msg,error)
+	 FetchEvent(batch int , timeout time.Duration)([]Msg,error)
+	 //retrieve a channel which can be intergrated into caller's thread
+	 EventChannel()<-chan Msg
 }
 
 type EventDataCodec interface {
@@ -84,13 +88,24 @@ type EventDataCodec interface {
 	 Decode(event*Event)(interface{},error)
 }
 
-type PubCallback func(*Event,error)
+type PubCallback func(ack PubAck)
 type RequestCallback func(request*Event,reply*Event,err error)
-type UserPubCallback func(topic string,data interface{},err error)
+type UserPubCallback func(topic string,data interface{},ack PubAck)
 //user event handler: automatically do ack according to handle result
 //if receive a need reply event , return optional event will be used as the reply event .
 type EventHandler func(msg Msg)(EventHandleResult,*Event)
 
+//represent a publish result
+type PubAck interface {
+	 //event position stored by server
+	 Sequence()uint64
+	 //is duplicate event
+	 Duplicate()bool
+	 //original request pub event
+	 Event()*Event
+	 //no error occur if nil
+	 Error() error
+}
 
 // msg is a abstract low level context which you can do manual reply ,ack or other operations asynchronously
 type Msg interface {

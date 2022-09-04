@@ -166,6 +166,23 @@ type RetentionPolicy struct{
 	 //limit max consumers for this queue or stream
 	 MaxConsumers int
 }
+// represent a queue/stream current real-time state
+type RetentionState struct{
+	//messages in stream
+	Msgs      uint64
+	//bytes in stream
+	Bytes     uint64
+	//first message sequence
+	FirstSeq  uint64
+	//first created message time
+	FirstTime time.Time
+	//last message sequence
+	LastSeq   uint64
+	//last created message time
+	LastTime  time.Time
+	//durable consumers counter
+	Consumers int
+}
 
 func NewOptions(dialer *EventBusDialer)*Options{
 	 return &Options{
@@ -251,6 +268,10 @@ func (opt*SubscriberOptions)Codec(decode EventDataCodec)*SubscriberOptions{
 func (opt*SubscriberOptions)QueueConfig(queue*RetentionPolicy)*SubscriberOptions{
 	opt.queue = &RetentionPolicy{}
 	*opt.queue = *queue
+	return opt
+}
+func (opt*SubscriberOptions)EnableAutoAck() *SubscriberOptions{
+	opt.autoAck=true
 	return opt
 }
 
