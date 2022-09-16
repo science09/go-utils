@@ -35,7 +35,7 @@ func NatsServer() *natsserver.Server {
 		NoSigs:         true,
 		NoLog:          true,
 		MaxControlLine: 4096,
-		StoreDir:       "/home/kong/nats/go_test",
+		StoreDir:       "test",
 	}
 
 	server, err := natsserver.NewServer(opts)
@@ -51,7 +51,7 @@ func NatsServer() *natsserver.Server {
 	}
 
 	addr := server.Addr()
-	fmt.Println("Nats server start.", addr)
+	fmt.Println("Nats server start: ", addr)
 	return server
 }
 

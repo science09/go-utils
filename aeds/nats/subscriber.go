@@ -1,9 +1,10 @@
 package nats
 
 import (
-	"errors"
+	"fmt"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
+	"time"
 )
 
 type jetStreamSubscriber struct {
@@ -17,6 +18,8 @@ type subscriber struct {
 }
 
 type pullSubscriber struct {
+	subscriber
+	js nats.JetStreamContext
 }
 
 func (s *subscriber) Topic() string {
@@ -28,15 +31,21 @@ func (s *subscriber) Options() SubscriberOptions {
 }
 
 func (s *subscriber) Drain() {
-	s.natsSub.Drain()
+	err := s.natsSub.Drain()
+	if err != nil {
+		fmt.Println(err)
+	}
 }
 
 func (s *subscriber) Close() {
-	s.natsSub.Unsubscribe()
+	err := s.natsSub.Unsubscribe()
+	if err != nil {
+		fmt.Println(err)
+	}
 }
 
 func (s *subscriber) RTState() (*RetentionState, error) {
-	return nil, errors.New("aeds: no state for non-persistent sub")
+	return nil, ErrNoState
 }
 
 func (s *jetStreamSubscriber) RTState() (*RetentionState, error) {
@@ -54,4 +63,41 @@ func (s *jetStreamSubscriber) RTState() (*RetentionState, error) {
 		LastTime:  state.LastTime,
 		Consumers: state.Consumers,
 	}, nil
+}
+
+func (s *pullSubscriber) RTState() (*RetentionState, error) {
+	streamInfo, err := s.js.StreamInfo(s.options.Queue.QueueName)
+	if err != nil {
+		return nil, err
+	}
+	state := streamInfo.State
+	return &RetentionState{
+		Msgs:      state.Msgs,
+		Bytes:     state.Bytes,
+		FirstSeq:  state.FirstSeq,
+		FirstTime: state.FirstTime,
+		LastSeq:   state.LastSeq,
+		LastTime:  state.LastTime,
+		Consumers: state.Consumers,
+	}, nil
+}
+
+func (s *pullSubscriber) FetchEvent(batch int, timeout time.Duration) ([]Msg, error) {
+	natsMsgs, err := s.natsSub.Fetch(batch, nats.MaxWait(timeout))
+	if err != nil {
+		return nil, err
+	}
+	msgs := make([]Msg, 0)
+	for _, natsMsg := range natsMsgs {
+		msgs = append(msgs, &message{
+			natsMsg: natsMsg,
+			codec:   s.options.Codec,
+		})
+	}
+	return msgs, nil
+}
+
+func (s *pullSubscriber) EventChannel() <-chan Msg {
+	// todo: not supported here
+	return nil
 }

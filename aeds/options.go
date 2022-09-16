@@ -34,6 +34,7 @@ const (
 	AEDS_CONSUMER_START_ALL        AEDS_CONSUMER_DELIVER_POLICY = 0
 	AEDS_CONSUMER_START_SEQUENCE   AEDS_CONSUMER_DELIVER_POLICY = 1
 	AEDS_CONSUMER_START_AFTER_TIME AEDS_CONSUMER_DELIVER_POLICY = 2
+	AEDS_CONSUMER_LAST             AEDS_CONSUMER_DELIVER_POLICY = 3
 )
 
 const (
@@ -260,6 +261,10 @@ func (opt *SubscriberOptions) SetStartBySequence(sequence uint64) *SubscriberOpt
 func (opt *SubscriberOptions) SetStartAfter(t time.Time) *SubscriberOptions {
 	opt.DeliverPolicy = AEDS_CONSUMER_START_AFTER_TIME
 	opt.StartAfter = t
+	return opt
+}
+func (opt *SubscriberOptions) DeliverLast() *SubscriberOptions {
+	opt.DeliverPolicy = AEDS_CONSUMER_LAST
 	return opt
 }
 func (opt *SubscriberOptions) SetCodec(decode EventDataCodec) *SubscriberOptions {

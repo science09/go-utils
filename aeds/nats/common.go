@@ -1,60 +1,18 @@
 package nats
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
 	"strconv"
+	"sync"
 	"time"
 )
 
-const _EMPTY_ = ""
-
-type message struct {
-	natsMsg *nats.Msg
-}
-
-func (msg *message) Topic() string {
-	// todo
-	return msg.natsMsg.Subject
-}
-func (msg *message) Event() *Event {
-	return convertMsg2Event(msg)
-}
-func (msg *message) Ack() error {
-	// todo
-	return nil
-}
-func (msg *message) NAck() error {
-	// todo
-	return nil
-}
-func (msg *message) InProgress() error {
-	// todo
-	return nil
-}
-func (msg *message) Reply(*Event) error {
-	// todo
-	return nil
-}
-func (msg *message) NeedReply() bool {
-	// todo
-	return false
-}
-func (msg *message) EventData() (interface{}, error) {
-	// todo
-	return nil, nil
-}
-func (msg *message) Timestamp() time.Time {
-	// todo
-	return time.Now()
-}
-func (msg *message) Sequence() uint64 {
-	// todo
-	return 0
-}
-
 const (
+	_EMPTY_              = ""
 	EventSource          = "src"
 	EventId              = "id"
 	EventTime            = "time"
@@ -66,6 +24,154 @@ const (
 	EventOrg             = "ORG"
 )
 
+var (
+	ErrInvalidQueueName     = errors.New("aeds: invalid queue name")
+	ErrInvalidConsumerName  = errors.New("aeds: invalid consumer name")
+	ErrInvalidBindTopics    = errors.New("aeds: invalid bind topics")
+	ErrInvalidCodec         = errors.New("aeds: invalid codec")
+	ErrUnsupportedCodecType = errors.New("aeds: unsupported codec content type")
+	ErrConsumerSubMode      = errors.New("aeds: unsupported codec content type")
+	ErrInvalidEventSource   = errors.New("aeds: invalid event source")
+	ErrInvalidEventId       = errors.New("aeds: invalid event id")
+	ErrInvalidEventHandler  = errors.New("aeds: invalid event handler")
+	ErrQueueRequired        = errors.New("aeds: queue is required in pull subscriber")
+	ErrNoState              = errors.New("aeds: no state for non-persistent sub")
+)
+
+type message struct {
+	natsMsg  *nats.Msg
+	metadata *nats.MsgMetadata
+	event    *Event
+	codec    EventDataCodec
+}
+
+type baseCodec struct {
+	encode func(interface{}, *Event) error
+	decode func(*Event) (interface{}, error)
+}
+
+type baseIdGenerator struct {
+	index  int64
+	mx     *sync.Mutex
+	nextId func(int64) string
+}
+
+func (msg *message) Topic() string {
+	return msg.natsMsg.Subject
+}
+
+func (msg *message) Event() *Event {
+	if msg.event == nil {
+		msg.event = convertMsg2Event(msg)
+	}
+	return msg.event
+}
+
+func (msg *message) Ack() error {
+	return msg.natsMsg.Ack()
+}
+
+func (msg *message) NAck() error {
+	return msg.natsMsg.Nak()
+}
+
+func (msg *message) InProgress() error {
+	return msg.natsMsg.InProgress()
+}
+
+func (msg *message) Reply(event *Event) error {
+	reply := convertEvent2Msg(event)
+	return msg.natsMsg.RespondMsg(reply.natsMsg)
+}
+
+func (msg *message) NeedReply() bool {
+	// todo
+	return false
+}
+
+func (msg *message) EventData() (interface{}, error) {
+	if msg.event == nil {
+		msg.event = convertMsg2Event(msg)
+	}
+	return msg.codec.Decode(msg.event)
+}
+
+func (msg *message) Timestamp() time.Time {
+	if msg.metadata == nil {
+		metadata, err := msg.natsMsg.Metadata()
+		if err != nil {
+			return time.Unix(0, 0)
+		}
+		msg.metadata = metadata
+	}
+	return msg.metadata.Timestamp
+}
+
+func (msg *message) Sequence() uint64 {
+	if msg.metadata == nil {
+		metadata, err := msg.natsMsg.Metadata()
+		if err != nil {
+			return 0
+		}
+		msg.metadata = metadata
+	}
+	return msg.metadata.Sequence.Stream
+}
+
+func (codec *baseCodec) Encode(data interface{}, event *Event) error {
+	return codec.encode(data, event)
+}
+
+func (codec *baseCodec) Decode(event *Event) (interface{}, error) {
+	return codec.decode(event)
+}
+
+func (generator *baseIdGenerator) NextId() string {
+	generator.mx.Lock()
+	id := generator.nextId(generator.index)
+	generator.index++
+	generator.mx.Unlock()
+	return id
+}
+
+func GetDefaultCodec() EventDataCodec {
+	return &baseCodec{
+		encode: func(data interface{}, event *Event) error {
+			switch event.DataContentType {
+			case AEDS_EVENT_CONTENT_JSON, _EMPTY_:
+				bytes, err := json.Marshal(data)
+				if err != nil {
+					return err
+				}
+				event.Data = bytes
+				event.DataContentType = AEDS_EVENT_CONTENT_JSON
+				return nil
+			default:
+				return ErrUnsupportedCodecType
+			}
+		},
+		decode: func(event *Event) (interface{}, error) {
+			var data interface{}
+			switch event.DataContentType {
+			case AEDS_EVENT_CONTENT_JSON, _EMPTY_:
+				err := json.Unmarshal(event.Data, &data)
+				return data, err
+			default:
+				return nil, ErrUnsupportedCodecType
+			}
+		},
+	}
+}
+
+func GetDefaultEventIdGenerator() EventIdGenerator {
+	return &baseIdGenerator{
+		index: 1,
+		mx:    &sync.Mutex{},
+		nextId: func(index int64) string {
+			return fmt.Sprintf("%d-%d", time.Now().UnixNano(), index)
+		},
+	}
+}
 func convertEvent2Msg(event *Event) *message {
 	natsMsg := nats.NewMsg(event.Type)
 	natsMsg.Data = event.Data
@@ -102,5 +208,241 @@ func convertMsg2Event(msg *message) *Event {
 		AEDSEventBusName: msg.natsMsg.Header.Get(EventName),
 		AEDSClusterId:    msg.natsMsg.Header.Get(EventClusterId),
 		AEDSOrganization: msg.natsMsg.Header.Get(EventOrg),
+	}
+}
+
+func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) {
+	if options.AutoAck {
+		return func(msg *nats.Msg) {
+			result, event := options.Handler(&message{
+				natsMsg: msg,
+				codec:   options.Codec,
+			})
+			if msg.Reply == _EMPTY_ {
+				return
+			}
+			if result != EVENT_HANDLE_SUCCESS && result != EVENT_HANDLE_ASYNC {
+				return
+			}
+			if event == nil {
+				return
+			}
+			reply := convertEvent2Msg(event)
+			err := msg.RespondMsg(reply.natsMsg)
+			if err != nil {
+				fmt.Println(err)
+			}
+		}
+	}
+	return func(msg *nats.Msg) {
+		var err error
+		defer func() {
+			if err != nil {
+				fmt.Println(err)
+			}
+		}()
+		result, event := options.Handler(&message{
+			natsMsg: msg,
+			codec:   options.Codec,
+		})
+		if msg.Reply == _EMPTY_ {
+			return
+		}
+		switch result {
+		case EVENT_HANDLE_SUCCESS:
+			defer func() {
+				if err != nil {
+					fmt.Println(err)
+				}
+				err = msg.Ack()
+			}()
+			if event != nil {
+				reply := convertEvent2Msg(event)
+				err = msg.RespondMsg(reply.natsMsg)
+			}
+		case EVENT_HANDLE_NACK:
+			err = msg.Nak()
+		case EVENT_HANDLE_ASYNC:
+			defer func() {
+				if err != nil {
+					fmt.Println(err)
+				}
+				err = msg.AckSync()
+			}()
+			if event != nil {
+				reply := convertEvent2Msg(event)
+				err = msg.RespondMsg(reply.natsMsg)
+			}
+		case EVENT_HANDLE_INPROGRESS:
+			err = msg.InProgress()
+		default:
+			return
+		}
+	}
+}
+
+func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.StreamInfo, error) {
+	if queue.QueueName == _EMPTY_ {
+		return nil, ErrInvalidQueueName
+	}
+
+	streamInfo, err := js.StreamInfo(queue.QueueName)
+	if err == nil {
+		return streamInfo, nil
+	}
+
+	if err != nats.ErrStreamNotFound {
+		return nil, err
+	}
+
+	if len(queue.BindTopics) == 0 {
+		return nil, ErrInvalidBindTopics
+	}
+	config := jetStreamConfigGenerator(queue)
+	streamInfo, err = js.AddStream(config)
+	return streamInfo, err
+}
+
+func getOrCreateConsumer(js nats.JetStreamContext, opts *SubscriberOptions, isPullMode bool) (*nats.ConsumerInfo, error) {
+	if opts.ConsumerName == _EMPTY_ {
+		return nil, ErrInvalidConsumerName
+	}
+
+	if opts.Queue == nil || opts.Queue.QueueName == _EMPTY_ {
+		return nil, ErrInvalidQueueName
+	}
+
+	consumerInfo, err := js.ConsumerInfo(opts.Queue.QueueName, opts.ConsumerName)
+	if err == nil {
+		if (consumerInfo.Config.DeliverSubject == _EMPTY_) == isPullMode {
+			return consumerInfo, nil
+		}
+		if consumerInfo.Config.DeliverSubject == _EMPTY_ {
+			return nil, nats.ErrPullSubscribeToPushConsumer
+		}
+		return nil, nats.ErrPullSubscribeRequired
+	}
+
+	if err != nats.ErrConsumerNotFound {
+		return nil, err
+	}
+
+	config := consumerConfigGenerator(opts)
+	if !isPullMode {
+		config.DeliverSubject = nats.NewInbox()
+		if opts.WorkGroup != _EMPTY_ {
+			config.DeliverGroup = opts.WorkGroup
+		}
+	}
+	consumerInfo, err = js.AddConsumer(opts.Queue.QueueName, config)
+	return consumerInfo, err
+}
+
+func jetStreamConfigGenerator(queue *RetentionPolicy) *nats.StreamConfig {
+	cfg := nats.StreamConfig{}
+	cfg.Name = queue.QueueName
+	cfg.Subjects = queue.BindTopics
+	cfg.MaxAge = queue.MaxAge
+	cfg.MaxBytes = int64(queue.MaxBytes)
+	cfg.MaxMsgs = int64(queue.MaxMsgs)
+	cfg.MaxMsgSize = int32(queue.MaxMsgSize)
+	cfg.Retention = aedsRetention2NatsRetention(queue.Retention)
+	cfg.Discard = aedsDiscard2NatsDiscard(queue.Discard)
+	cfg.Duplicates = queue.DeDuplicate
+	cfg.Storage = aedsPersist2NatsStorage(queue.Persist)
+	cfg.MaxConsumers = queue.MaxConsumers
+	return &cfg
+}
+
+func subOptsGenerator(opts *SubscriberOptions) []nats.SubOpt {
+	natsOpts := make([]nats.SubOpt, 0)
+	natsOpts = append(natsOpts, nats.Durable(opts.ConsumerName), nats.BindStream(opts.Queue.QueueName))
+
+	switch opts.DeliverPolicy {
+	case AEDS_CONSUMER_START_ALL:
+		natsOpts = append(natsOpts, nats.DeliverAll())
+	case AEDS_CONSUMER_START_SEQUENCE:
+		natsOpts = append(natsOpts, nats.StartSequence(opts.StartSequence))
+	case AEDS_CONSUMER_START_AFTER_TIME:
+		natsOpts = append(natsOpts, nats.StartTime(opts.StartAfter))
+	case AEDS_CONSUMER_LAST:
+		natsOpts = append(natsOpts, nats.DeliverLast())
+	default:
+		natsOpts = append(natsOpts, nats.DeliverAll())
+	}
+	return natsOpts
+}
+
+func consumerConfigGenerator(opts *SubscriberOptions) *nats.ConsumerConfig {
+	cfg := nats.ConsumerConfig{}
+	cfg.Durable = opts.ConsumerName
+	cfg.FilterSubject = opts.Topic
+	switch opts.DeliverPolicy {
+	case AEDS_CONSUMER_START_ALL:
+		cfg.DeliverPolicy = nats.DeliverAllPolicy
+	case AEDS_CONSUMER_START_SEQUENCE:
+		cfg.DeliverPolicy = nats.DeliverByStartSequencePolicy
+		cfg.OptStartSeq = opts.StartSequence
+	case AEDS_CONSUMER_START_AFTER_TIME:
+		cfg.DeliverPolicy = nats.DeliverByStartTimePolicy
+		cfg.OptStartTime = &opts.StartAfter
+	case AEDS_CONSUMER_LAST:
+		cfg.DeliverPolicy = nats.DeliverLastPolicy
+	default:
+		cfg.DeliverPolicy = nats.DeliverAllPolicy
+	}
+	if opts.AutoAck {
+		cfg.AckPolicy = nats.AckAllPolicy
+	} else {
+		cfg.AckPolicy = nats.AckExplicitPolicy
+	}
+	return &cfg
+}
+
+func aedsDeliver2NatsDeliver(policy AEDS_CONSUMER_DELIVER_POLICY) nats.DeliverPolicy {
+	switch policy {
+	case AEDS_CONSUMER_START_ALL:
+		return nats.DeliverAllPolicy
+	case AEDS_CONSUMER_START_SEQUENCE:
+		return nats.DeliverByStartSequencePolicy
+	case AEDS_CONSUMER_START_AFTER_TIME:
+		return nats.DeliverByStartTimePolicy
+	default:
+		return nats.DeliverAllPolicy
+	}
+}
+
+func aedsRetention2NatsRetention(policy AEDS_RETENTION_POLICY) nats.RetentionPolicy {
+	switch policy {
+	case AEDS_RETENTION_LIMITS:
+		return nats.LimitsPolicy
+	case AEDS_RETENTION_INTEREST:
+		return nats.InterestPolicy
+	case AEDS_RETENTION_WORK_QUEUE:
+		return nats.WorkQueuePolicy
+	default:
+		return nats.LimitsPolicy
+	}
+}
+
+func aedsDiscard2NatsDiscard(policy AEDS_RETENTION_DISCARD_POLICY) nats.DiscardPolicy {
+	switch policy {
+	case AEDS_RETENTION_DISCARD_OLD:
+		return nats.DiscardOld
+	case AEDS_RETENTION_DISCARD_NEW:
+		return nats.DiscardNew
+	default:
+		return nats.DiscardOld
+	}
+}
+
+func aedsPersist2NatsStorage(persist AEDS_RETENTION_PERSIST_POLICY) nats.StorageType {
+	switch persist {
+	case AEDS_RETENTION_MEM_ONLY:
+		return nats.MemoryStorage
+	case AEDS_RETENTION_PERSIST_FILE:
+		return nats.FileStorage
+	default:
+		return nats.FileStorage
 	}
 }

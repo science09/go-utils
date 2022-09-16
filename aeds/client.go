@@ -74,11 +74,11 @@ type Subscriber interface {
 }
 
 type PullSubscriber interface {
-	// common subscriber interface
+	// Subscriber common subscriber interface
 	Subscriber
-	// fetch event manually , and do ack asynchronously
+	// FetchEvent fetch event manually , and do ack asynchronously
 	FetchEvent(batch int, timeout time.Duration) ([]Msg, error)
-	// retrieve a channel which can be intergrated into caller's thread
+	// EventChannel retrieve a channel which can be intergrated into caller's thread
 	EventChannel() <-chan Msg
 }
 

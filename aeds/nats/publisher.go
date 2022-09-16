@@ -1,7 +1,6 @@
 package nats
 
 import (
-	"errors"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
 	"time"
@@ -14,8 +13,7 @@ type publisher struct {
 
 type jetStreamPublisher struct {
 	publisher
-	js         nats.JetStreamContext
-	streamInfo *nats.StreamInfo
+	js nats.JetStreamContext
 }
 
 type pubAck struct {
@@ -66,7 +64,7 @@ func (p *publisher) Request(topic string, event *Event, timeout time.Duration) (
 }
 
 func (p *publisher) RequestAsync(topic string, event *Event, timeout time.Duration, callback RequestCallback) {
-	// @Attention
+	// todo
 	go func() {
 		reply, err := p.Request(topic, event, timeout)
 		callback(event, reply, err)
@@ -74,17 +72,17 @@ func (p *publisher) RequestAsync(topic string, event *Event, timeout time.Durati
 }
 
 func (p *publisher) Close() {
-	// @Attention
+	// todo
 	return
 }
 
 func (p *publisher) UserPub(topic string, data interface{}, opts ...UserPubOpt) PubAck {
 	if p.options.Codec == nil || p.options.Codec.Encode == nil {
 		return &pubAck{
-			err: errors.New("aeds: invalid codec"),
+			err: ErrInvalidCodec,
 		}
 	}
-	var event *Event
+	var event = &Event{}
 	err := p.options.Codec.Encode(data, event)
 	if err != nil {
 		return &pubAck{
@@ -103,11 +101,11 @@ func (p *publisher) UserPub(topic string, data interface{}, opts ...UserPubOpt) 
 func (p *publisher) UserPubAsync(topic string, data interface{}, callback UserPubCallback, opts ...UserPubOpt) {
 	if p.options.Codec == nil || p.options.Codec.Encode == nil || p.options.Codec.Decode == nil {
 		callback(topic, data, &pubAck{
-			err: errors.New("aeds: invalid codec"),
+			err: ErrInvalidCodec,
 		})
 		return
 	}
-	var event *Event
+	var event = &Event{}
 	err := p.options.Codec.Encode(data, event)
 	if err != nil {
 		callback(topic, data, &pubAck{
@@ -172,7 +170,7 @@ func (p *jetStreamPublisher) PublishAsync(topic string, event *Event, callback P
 }
 
 func (p *jetStreamPublisher) Request(topic string, event *Event, timeout time.Duration) (*Event, error) {
-	// @Attention
+	// todo
 	err := preHandle(topic, event, p.options)
 	if err != nil {
 		return nil, err
@@ -191,7 +189,7 @@ func (p *jetStreamPublisher) Request(topic string, event *Event, timeout time.Du
 }
 
 func (p *jetStreamPublisher) RequestAsync(topic string, event *Event, timeout time.Duration, callback RequestCallback) {
-	// @Attention
+	// todo
 	go func() {
 		reply, err := p.Request(topic, event, timeout)
 		callback(event, reply, err)
@@ -199,17 +197,17 @@ func (p *jetStreamPublisher) RequestAsync(topic string, event *Event, timeout ti
 }
 
 func (p *jetStreamPublisher) Close() {
-	// @Attention
+	// todo
 	return
 }
 
 func (p *jetStreamPublisher) UserPub(topic string, data interface{}, opts ...UserPubOpt) PubAck {
 	if p.options.Codec == nil || p.options.Codec.Encode == nil {
 		return &pubAck{
-			err: errors.New("aeds: invalid codec"),
+			err: ErrInvalidCodec,
 		}
 	}
-	var event *Event
+	var event = &Event{}
 	err := p.options.Codec.Encode(data, event)
 	if err != nil {
 		return &pubAck{
@@ -228,16 +226,16 @@ func (p *jetStreamPublisher) UserPub(topic string, data interface{}, opts ...Use
 func (p *jetStreamPublisher) UserPubAsync(topic string, data interface{}, callback UserPubCallback, opts ...UserPubOpt) {
 	if p.options.Codec == nil || p.options.Codec.Encode == nil || p.options.Codec.Decode == nil {
 		callback(topic, data, &pubAck{
-			err: errors.New("aeds: invalid codec"),
+			err: ErrInvalidCodec,
 		})
 		return
 	}
-	var event *Event
+	var event = &Event{}
 	err := p.options.Codec.Encode(data, event)
 	if err != nil {
 		callback(topic, data, &pubAck{
 			event: event,
-			err:   errors.New("aeds: invalid codec"),
+			err:   ErrInvalidCodec,
 		})
 		return
 	}
@@ -257,15 +255,18 @@ func preHandle(topic string, event *Event, opts PublisherOptions) error {
 	event.Type = topic
 	if event.Source == _EMPTY_ {
 		if opts.Source == _EMPTY_ {
-			return errors.New("aeds: invalid event source")
+			return ErrInvalidEventSource
 		}
 		event.Source = opts.Source
 	}
 	if event.ID == _EMPTY_ {
 		if opts.NextId == nil {
-			return errors.New("aeds: invalid event id")
+			return ErrInvalidEventId
 		}
 		event.ID = opts.NextId.NextId()
+	}
+	if event.Time.IsZero() {
+		event.Time = time.Now()
 	}
 	return nil
 }
