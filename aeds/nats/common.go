@@ -354,9 +354,12 @@ func jetStreamConfigGenerator(queue *RetentionPolicy) *nats.StreamConfig {
 	return &cfg
 }
 
-func subOptsGenerator(opts *SubscriberOptions) []nats.SubOpt {
+func subOptsGenerator(opts *SubscriberOptions, isPullMode bool) []nats.SubOpt {
 	natsOpts := make([]nats.SubOpt, 0)
-	natsOpts = append(natsOpts, nats.Durable(opts.ConsumerName), nats.BindStream(opts.Queue.QueueName))
+	if !isPullMode {
+		natsOpts = append(natsOpts, nats.Durable(opts.ConsumerName))
+	}
+	natsOpts = append(natsOpts, nats.BindStream(opts.Queue.QueueName))
 
 	switch opts.DeliverPolicy {
 	case AEDS_CONSUMER_START_ALL:

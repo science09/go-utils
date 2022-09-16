@@ -114,7 +114,7 @@ func (client *eventBusClient) CreateSubscriber(handler EventHandler, options *Su
 		return nil, err
 	}
 
-	natsOpts := subOptsGenerator(options)
+	natsOpts := subOptsGenerator(options, false)
 
 	if options.WorkGroup == _EMPTY_ {
 		jsSub.natsSub, err = js.Subscribe(options.Topic, natsHandler, natsOpts...)
@@ -155,7 +155,7 @@ func (client *eventBusClient) CreatePullSubscriber(options *SubscriberOptions) (
 		return nil, err
 	}
 
-	natsOpts := subOptsGenerator(options)
+	natsOpts := subOptsGenerator(options, true)
 	// todo: workGroup not supported here
 	pullSub.natsSub, err = js.PullSubscribe(options.Topic, options.ConsumerName, natsOpts...)
 	return &pullSub, err

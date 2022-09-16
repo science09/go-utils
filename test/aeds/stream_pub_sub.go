@@ -23,6 +23,7 @@ func main() {
 	}
 	defer client.Drain()
 
+	err = client.RemoveQueue(Queue)
 	if err != nil {
 		Pln("client.RemoveQueue err: %v", err)
 		return
@@ -42,11 +43,11 @@ func main() {
 	}
 	defer subscriber.Drain()
 
-	//for i := 0; i < 10; i++ {
-	//	pubAck := publisher.UserPub(Topic, TestData(i))
-	//	Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
-	//	time.Sleep(Period)
-	//}
+	for i := 0; i < 10; i++ {
+		pubAck := publisher.UserPub(Topic, TestData(i))
+		Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
+		time.Sleep(Period)
+	}
 	time.Sleep(Alive)
 }
 
