@@ -99,5 +99,19 @@ func (s *pullSubscriber) FetchEvent(batch int, timeout time.Duration) ([]Msg, er
 
 func (s *pullSubscriber) EventChannel() <-chan Msg {
 	// todo: not supported here
-	return nil
+	msgCh := make(chan Msg, 0)
+	go func() {
+		for s.natsSub.IsValid() {
+			natsMsgs, err := s.natsSub.Fetch(1, nats.MaxWait(time.Second))
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+			msgCh <- &message{
+				natsMsg: natsMsgs[0],
+				codec:   s.options.Codec,
+			}
+		}
+	}()
+	return msgCh
 }

@@ -48,6 +48,7 @@ func (p *publisher) PublishAsync(topic string, event *Event, callback PubCallbac
 }
 
 func (p *publisher) Request(topic string, event *Event, timeout time.Duration) (*Event, error) {
+	// todo: request will get a bad resp when topic is contained by any stream
 	err := preHandle(topic, event, p.options)
 	if err != nil {
 		return nil, err
@@ -170,7 +171,7 @@ func (p *jetStreamPublisher) PublishAsync(topic string, event *Event, callback P
 }
 
 func (p *jetStreamPublisher) Request(topic string, event *Event, timeout time.Duration) (*Event, error) {
-	// todo
+	// todo: not supported
 	err := preHandle(topic, event, p.options)
 	if err != nil {
 		return nil, err
@@ -179,17 +180,28 @@ func (p *jetStreamPublisher) Request(topic string, event *Event, timeout time.Du
 		timeout = p.options.AckWait
 	}
 	msg := convertEvent2Msg(event)
-	natsMsg, err := p.conn.RequestMsg(msg.natsMsg, timeout)
+	msg.natsMsg.Reply = nats.NewInbox()
+	sub, err := p.conn.SubscribeSync(msg.natsMsg.Reply)
+	defer sub.Unsubscribe()
+	err = p.conn.PublishMsg(msg.natsMsg)
+	start := time.Now()
+	natsMsg, err := sub.NextMsg(timeout)
 	if err != nil {
 		return nil, err
 	}
-	return convertMsg2Event(&message{
-		natsMsg: natsMsg,
-	}), nil
+	if natsMsg.Header == nil {
+		cost := time.Since(start)
+		timeout -= cost
+		natsMsg, err = sub.NextMsg(timeout)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return convertMsg2Event(&message{natsMsg: natsMsg}), nil
 }
 
 func (p *jetStreamPublisher) RequestAsync(topic string, event *Event, timeout time.Duration, callback RequestCallback) {
-	// todo
+	// todo: not supported
 	go func() {
 		reply, err := p.Request(topic, event, timeout)
 		callback(event, reply, err)

@@ -14,7 +14,7 @@ import (
 const (
 	_EMPTY_              = ""
 	EventSource          = "src"
-	EventId              = "id"
+	EventId              = "Nats-Msg-Id"
 	EventTime            = "time"
 	EventSubject         = "subj"
 	EventDataSchema      = "schema"
@@ -97,14 +97,10 @@ func (msg *message) EventData() (interface{}, error) {
 }
 
 func (msg *message) Timestamp() time.Time {
-	if msg.metadata == nil {
-		metadata, err := msg.natsMsg.Metadata()
-		if err != nil {
-			return time.Unix(0, 0)
-		}
-		msg.metadata = metadata
+	if msg.event == nil {
+		msg.event = convertMsg2Event(msg)
 	}
-	return msg.metadata.Timestamp
+	return msg.event.Time
 }
 
 func (msg *message) Sequence() uint64 {
