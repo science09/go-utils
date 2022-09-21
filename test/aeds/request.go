@@ -34,7 +34,7 @@ func main() {
 	}
 	defer subscriber.Drain()
 
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 100; i++ {
 		data := TestData(i)
 		bytes, _ := json.Marshal(data)
 		event := &aeds.Event{
@@ -64,6 +64,7 @@ func req(client aeds.EventBusClient, pubOpts *aeds.PublisherOptions) (aeds.Publi
 
 func resp(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aeds.Subscriber, error) {
 	subscriber, err := client.CreateSubscriber(func(msg aeds.Msg) (aeds.EventHandleResult, *aeds.Event) {
+		Pln("msg needReply: %t", msg.NeedReply())
 		event := msg.Event()
 		data, err := msg.EventData()
 		if err != nil {

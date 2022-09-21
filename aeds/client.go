@@ -31,8 +31,10 @@ type EventBusClient interface {
 	CreatePublisher(options *PublisherOptions) (Publisher, error)
 	// CreateSubscriber create subscriber
 	CreateSubscriber(handler EventHandler, options *SubscriberOptions) (Subscriber, error)
-	// CreatePullSubscriber create pull subscriber
+	// CreatePullSubscriber create pull subscriber, Attention: workGroup not supported here
 	CreatePullSubscriber(options *SubscriberOptions) (PullSubscriber, error)
+	// CreateChanSubscriber create a chan subscriber with pendingMsgs, pendingMsgs defined chan capacity
+	CreateChanSubscriber(pendingMsgs int, options *SubscriberOptions) (ChanSubscriber, error)
 	// DriverName layer MQ based driver name
 	DriverName() string
 	// RemoveQueue remove queue and all its associate consumers
@@ -78,6 +80,13 @@ type PullSubscriber interface {
 	Subscriber
 	// FetchEvent fetch event manually , and do ack asynchronously
 	FetchEvent(batch int, timeout time.Duration) ([]Msg, error)
+}
+
+type ChanSubscriber interface {
+	// Subscriber common subscriber interface
+	Subscriber
+	// NextMsg fetch next event manually, and do ack asynchronously
+	NextMsg(timeout time.Duration) (Msg, error)
 	// EventChannel retrieve a channel which can be intergrated into caller's thread
 	EventChannel() <-chan Msg
 }

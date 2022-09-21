@@ -11,9 +11,9 @@ import (
 func main() {
 	Alive = 20 * time.Second
 	pubOpts := GetDefaultPubOpts()
-	pubOpts.Queue = GetDefaultQueue()
+	//pubOpts.Queue = GetDefaultQueue()
 	subOpts := GetDefaultStreamSubOpts()
-	subOpts.Queue = GetSubQueue()
+	//subOpts.Queue = GetSubQueue()
 	//subOpts.DeliverLast()
 
 	client, err := aedsimpl.Open(GetDefaultOpts())
@@ -29,7 +29,7 @@ func main() {
 		return
 	}
 
-	publisher, err := streamPullPubChan(client, pubOpts)
+	publisher, err := streamPubChan(client, pubOpts)
 	if err != nil {
 		Pln("streamPub err: %v", err)
 		return
@@ -42,7 +42,7 @@ func main() {
 		time.Sleep(Period)
 	}
 
-	subscriber, err := streamPullSubChan(client, subOpts)
+	subscriber, err := streamSubChan(client, subOpts)
 	if err != nil {
 		Pln("streamSub err: %v", err)
 		return
@@ -58,13 +58,20 @@ func main() {
 		}
 	}()
 
+	go func() {
+		for i := 0; i < 10; i++ {
+			pubAck := publisher.UserPub(Topic, TestData(i))
+			Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
+			time.Sleep(Period)
+		}
+	}()
+
 	for i := 0; i < 10; i++ {
-		msgs, err := subscriber.FetchEvent(1, 2*time.Second)
+		msg, err := subscriber.NextMsg(2 * time.Second)
 		if err != nil {
-			Pln("subscriber.FetchEvent err: %v", err)
+			Pln("subscriber.NextMsg err: %v", err)
 			continue
 		}
-		msg := msgs[0]
 		event := msg.Event()
 		data, err := msg.EventData()
 		if err != nil {
@@ -91,10 +98,17 @@ func main() {
 		}
 	}
 
-	//time.Sleep(Alive)
+	subscriber.Close()
+	for i := 0; i < 10; i++ {
+		pubAck := publisher.UserPub(Topic, TestData(i))
+		Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
+		time.Sleep(Period)
+	}
+
+	time.Sleep(Alive)
 }
 
-func streamPullPubChan(client aeds.EventBusClient, pubOpts *aeds.PublisherOptions) (aeds.Publisher, error) {
+func streamPubChan(client aeds.EventBusClient, pubOpts *aeds.PublisherOptions) (aeds.Publisher, error) {
 	publisher, err := client.CreatePublisher(pubOpts)
 	if err != nil {
 		Pln("client.CreatePublisher err: %v", err)
@@ -103,9 +117,8 @@ func streamPullPubChan(client aeds.EventBusClient, pubOpts *aeds.PublisherOption
 	return publisher, nil
 }
 
-func streamPullSubChan(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aeds.PullSubscriber, error) {
-	var subscriber aeds.PullSubscriber
-	subscriber, err := client.CreatePullSubscriber(subOpts)
+func streamSubChan(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aeds.ChanSubscriber, error) {
+	subscriber, err := client.CreateChanSubscriber(0, subOpts)
 	if err != nil {
 		Pln("client.CreatePullSubscriber err: %v", err)
 		return nil, err

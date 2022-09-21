@@ -22,6 +22,13 @@ type pullSubscriber struct {
 	js nats.JetStreamContext
 }
 
+type chanSubscriber struct {
+	subscriber
+	msgChan     chan Msg
+	natsMsgChan chan *nats.Msg
+	js          nats.JetStreamContext
+}
+
 func (s *subscriber) Topic() string {
 	return s.options.Topic
 }
@@ -97,21 +104,35 @@ func (s *pullSubscriber) FetchEvent(batch int, timeout time.Duration) ([]Msg, er
 	return msgs, nil
 }
 
-func (s *pullSubscriber) EventChannel() <-chan Msg {
-	// todo: not supported here
-	msgCh := make(chan Msg, 0)
-	go func() {
-		for s.natsSub.IsValid() {
-			natsMsgs, err := s.natsSub.Fetch(1, nats.MaxWait(time.Second))
-			if err != nil {
-				fmt.Println(err)
-				continue
-			}
-			msgCh <- &message{
-				natsMsg: natsMsgs[0],
-				codec:   s.options.Codec,
-			}
-		}
-	}()
-	return msgCh
+func (s *chanSubscriber) RTState() (*RetentionState, error) {
+	if s.js == nil {
+		return nil, ErrNoState
+	}
+	streamInfo, err := s.js.StreamInfo(s.options.Queue.QueueName)
+	if err != nil {
+		return nil, err
+	}
+	state := streamInfo.State
+	return &RetentionState{
+		Msgs:      state.Msgs,
+		Bytes:     state.Bytes,
+		FirstSeq:  state.FirstSeq,
+		FirstTime: state.FirstTime,
+		LastSeq:   state.LastSeq,
+		LastTime:  state.LastTime,
+		Consumers: state.Consumers,
+	}, nil
+}
+
+func (s *chanSubscriber) NextMsg(timeout time.Duration) (Msg, error) {
+	select {
+	case msg := <-s.msgChan:
+		return msg, nil
+	case <-time.After(timeout):
+		return nil, ErrTimeOut
+	}
+}
+
+func (s *chanSubscriber) EventChannel() <-chan Msg {
+	return s.msgChan
 }

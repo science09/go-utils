@@ -13,6 +13,9 @@ type eventBusClient struct {
 }
 
 func (client *eventBusClient) getJs() (nats.JetStreamContext, error) {
+	if client.jsErr != nil {
+		client.js, client.jsErr = client.conn.JetStream()
+	}
 	return client.js, client.jsErr
 }
 
@@ -156,9 +159,80 @@ func (client *eventBusClient) CreatePullSubscriber(options *SubscriberOptions) (
 	}
 
 	natsOpts := subOptsGenerator(options, true)
-	// todo: workGroup not supported here
+	// Attention: workGroup not supported here
 	pullSub.natsSub, err = js.PullSubscribe(options.Topic, options.ConsumerName, natsOpts...)
 	return &pullSub, err
+}
+
+func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *SubscriberOptions) (ChanSubscriber, error) {
+	var err error
+	var chSub chanSubscriber
+	defer func() {
+		if err != nil {
+			return
+		}
+		chSub.msgChan = make(chan Msg, pendingMsgs)
+		go func() {
+			for natsMsg := range chSub.natsMsgChan {
+				chSub.msgChan <- &message{
+					natsMsg: natsMsg,
+					codec:   options.Codec,
+				}
+			}
+		}()
+	}()
+	if pendingMsgs < 0 {
+		pendingMsgs = 0
+	}
+
+	if options.Codec == nil {
+		options.Codec = GetDefaultCodec()
+	}
+
+	chSub = chanSubscriber{
+		subscriber: subscriber{
+			options: options,
+		},
+		natsMsgChan: make(chan *nats.Msg, pendingMsgs),
+	}
+
+	if options.Queue == nil {
+		if options.WorkGroup == _EMPTY_ {
+			chSub.natsSub, err = client.conn.ChanSubscribe(options.Topic, chSub.natsMsgChan)
+			return &chSub, err
+		}
+		chSub.natsSub, err = client.conn.ChanQueueSubscribe(options.Topic, options.WorkGroup, chSub.natsMsgChan)
+		return &chSub, err
+	}
+
+	if options.Queue.QueueName == _EMPTY_ {
+		return nil, ErrInvalidQueueName
+	}
+
+	js, err := client.getJs()
+	if err != nil {
+		return nil, err
+	}
+	chSub.js = js
+
+	_, err = getOrCreateStream(js, options.Queue)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = getOrCreateConsumer(js, options, false)
+	if err != nil {
+		return nil, err
+	}
+
+	natsOpts := subOptsGenerator(options, false)
+
+	if options.WorkGroup == _EMPTY_ {
+		chSub.natsSub, err = js.ChanSubscribe(options.Topic, chSub.natsMsgChan, natsOpts...)
+		return &chSub, err
+	}
+	chSub.natsSub, err = js.ChanQueueSubscribe(options.Topic, options.WorkGroup, chSub.natsMsgChan, natsOpts...)
+	return &chSub, err
 }
 
 func (client *eventBusClient) DriverName() string {

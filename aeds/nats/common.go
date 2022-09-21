@@ -14,7 +14,7 @@ import (
 const (
 	_EMPTY_              = ""
 	EventSource          = "src"
-	EventId              = "Nats-Msg-Id"
+	EventId              = "Nats-Msg-Id" // Nats-Msg-Id : JetStream support idempotent message writes by ignoring duplicate messages as indicated by the Nats-Msg-Id header
 	EventTime            = "time"
 	EventSubject         = "subj"
 	EventDataSchema      = "schema"
@@ -22,6 +22,7 @@ const (
 	EventName            = "EBN"
 	EventClusterId       = "CID"
 	EventOrg             = "ORG"
+	EventNeedReply       = "resp"
 )
 
 var (
@@ -30,7 +31,7 @@ var (
 	ErrInvalidBindTopics    = errors.New("aeds: invalid bind topics")
 	ErrInvalidCodec         = errors.New("aeds: invalid codec")
 	ErrUnsupportedCodecType = errors.New("aeds: unsupported codec content type")
-	ErrConsumerSubMode      = errors.New("aeds: unsupported codec content type")
+	ErrTimeOut              = errors.New("aeds: time out")
 	ErrInvalidEventSource   = errors.New("aeds: invalid event source")
 	ErrInvalidEventId       = errors.New("aeds: invalid event id")
 	ErrInvalidEventHandler  = errors.New("aeds: invalid event handler")
@@ -85,8 +86,7 @@ func (msg *message) Reply(event *Event) error {
 }
 
 func (msg *message) NeedReply() bool {
-	// todo
-	return false
+	return msg.natsMsg.Header != nil && msg.natsMsg.Header.Get(EventNeedReply) != _EMPTY_
 }
 
 func (msg *message) EventData() (interface{}, error) {
@@ -217,7 +217,7 @@ func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) 
 			if msg.Reply == _EMPTY_ {
 				return
 			}
-			if result != EVENT_HANDLE_SUCCESS && result != EVENT_HANDLE_ASYNC {
+			if result != EVENT_HANDLE_SUCCESS {
 				return
 			}
 			if event == nil {
@@ -252,23 +252,24 @@ func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) 
 				}
 				err = msg.Ack()
 			}()
-			if event != nil {
-				reply := convertEvent2Msg(event)
-				err = msg.RespondMsg(reply.natsMsg)
+			if event == nil {
+				return
 			}
+			resp := convertEvent2Msg(event)
+			msgReply := msg.Header.Get(EventNeedReply)
+			if msgReply == _EMPTY_ || msgReply == msg.Reply {
+				err = msg.RespondMsg(resp.natsMsg)
+				return
+			}
+			n := nats.Msg{
+				Reply: msgReply,
+				Sub:   msg.Sub,
+			}
+			err = n.RespondMsg(resp.natsMsg)
 		case EVENT_HANDLE_NACK:
 			err = msg.Nak()
 		case EVENT_HANDLE_ASYNC:
-			defer func() {
-				if err != nil {
-					fmt.Println(err)
-				}
-				err = msg.AckSync()
-			}()
-			if event != nil {
-				reply := convertEvent2Msg(event)
-				err = msg.RespondMsg(reply.natsMsg)
-			}
+			err = msg.Term()
 		case EVENT_HANDLE_INPROGRESS:
 			err = msg.InProgress()
 		default:

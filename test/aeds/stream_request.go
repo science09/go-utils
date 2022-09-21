@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"github.com/apulisai/sdk/go-utils/aeds"
 	aedsimpl "github.com/apulisai/sdk/go-utils/aeds/impl"
 	. "github.com/apulisai/sdk/go-utils/test/aeds/common"
@@ -43,7 +42,7 @@ func main() {
 	}
 	defer subscriber.Drain()
 
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 20; i++ {
 		data := TestData(i)
 		bytes, _ := json.Marshal(data)
 		event := &aeds.Event{
@@ -71,15 +70,9 @@ func streamReq(client aeds.EventBusClient, pubOpts *aeds.PublisherOptions) (aeds
 }
 
 func streamResp(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aeds.Subscriber, error) {
-	count := 0
 	var subscriber aeds.Subscriber
 	subscriber, err := client.CreateSubscriber(func(msg aeds.Msg) (aeds.EventHandleResult, *aeds.Event) {
-		count++
-		if count > 5 {
-			fmt.Printf("stop sub")
-			subscriber.Close()
-			return aeds.EVENT_HANDLE_NACK, nil
-		}
+		Pln("msg needReply: %t", msg.NeedReply())
 		event := msg.Event()
 		data, err := msg.EventData()
 		if err != nil {
