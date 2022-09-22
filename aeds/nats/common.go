@@ -6,6 +6,8 @@ import (
 	"fmt"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
+	"github.com/rs/zerolog"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -44,6 +46,11 @@ type message struct {
 	metadata *nats.MsgMetadata
 	event    *Event
 	codec    EventDataCodec
+}
+
+type logger struct {
+	log      *zerolog.Logger
+	logLevel LogLevel
 }
 
 type baseCodec struct {
@@ -130,6 +137,68 @@ func (generator *baseIdGenerator) NextId() string {
 	return id
 }
 
+func (l *logger) Level(logLevel LogLevel) Logger {
+	if logLevel < None {
+		logLevel = Info
+	}
+	l.logLevel = logLevel
+	return l
+}
+
+func (l *logger) Fatal(msg string, a ...interface{}) {
+	if l.logLevel < Fatal {
+		return
+	}
+	l.log.Fatal().Msgf(msg, a...)
+}
+
+func (l *logger) Error(msg string, a ...interface{}) {
+	if l.logLevel < Error {
+		return
+	}
+	l.log.Error().Msgf(msg, a...)
+}
+
+func (l *logger) Warn(msg string, a ...interface{}) {
+	if l.logLevel < Warn {
+		return
+	}
+	l.log.Warn().Msgf(msg, a...)
+}
+
+func (l *logger) Info(msg string, a ...interface{}) {
+	if l.logLevel < Info {
+		return
+	}
+	l.log.Info().Msgf(msg, a...)
+}
+
+func (l *logger) Debug(msg string, a ...interface{}) {
+	if l.logLevel < Debug {
+		return
+	}
+	l.log.Debug().Msgf(msg, a...)
+}
+
+func (l *logger) Trace(msg string, a ...interface{}) {
+	if l.logLevel < Trace {
+		return
+	}
+	l.log.Trace().Msgf(msg, a...)
+}
+
+func getDefaultLogger(logLevel LogLevel) Logger {
+	if logLevel < None {
+		logLevel = Info
+	}
+	l := zerolog.New(os.Stdout)
+	log := logger{
+		log:      &l,
+		logLevel: logLevel,
+	}
+	return &log
+}
+
 func GetDefaultCodec() EventDataCodec {
 	return &baseCodec{
 		encode: func(data interface{}, event *Event) error {
@@ -207,7 +276,7 @@ func convertMsg2Event(msg *message) *Event {
 	}
 }
 
-func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) {
+func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
 	if options.AutoAck {
 		return func(msg *nats.Msg) {
 			result, event := options.Handler(&message{
@@ -226,7 +295,7 @@ func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) 
 			reply := convertEvent2Msg(event)
 			err := msg.RespondMsg(reply.natsMsg)
 			if err != nil {
-				fmt.Println(err)
+				log.Error("respond err: %v", err)
 			}
 		}
 	}
@@ -234,7 +303,7 @@ func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) 
 		var err error
 		defer func() {
 			if err != nil {
-				fmt.Println(err)
+				log.Error("handle err: %v", err)
 			}
 		}()
 		result, event := options.Handler(&message{
@@ -248,7 +317,7 @@ func convertHandler2NatsHandler(options *SubscriberOptions) func(msg *nats.Msg) 
 		case EVENT_HANDLE_SUCCESS:
 			defer func() {
 				if err != nil {
-					fmt.Println(err)
+					log.Error("in success ack, handle err: %v", err)
 				}
 				err = msg.Ack()
 			}()

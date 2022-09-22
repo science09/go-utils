@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	Alive = 20 * time.Second
+	Alive = 5 * time.Second
 	pubOpts := GetDefaultPubOpts()
 	pubOpts.Queue = GetDefaultQueue()
 	subOpts := GetDefaultStreamSubOpts()

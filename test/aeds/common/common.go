@@ -52,7 +52,8 @@ func GetDefaultOpts() *Options {
 			Driver:  AEDS_DRIVER_NATS,
 			SslMode: "",
 		},
-		Timeout: 2 * time.Second,
+		LogLevel: Trace,
+		Timeout:  2 * time.Second,
 	}
 }
 
@@ -116,6 +117,6 @@ func GetDefaultStreamSubOpts() *SubscriberOptions {
 	}
 }
 
-func Pln(s string, a ...interface{}) {
-	fmt.Println(fmt.Sprintf(s, a...))
+func Pln(format string, a ...interface{}) {
+	fmt.Println(fmt.Sprintf(format, a...))
 }

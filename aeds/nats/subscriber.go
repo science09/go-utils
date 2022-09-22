@@ -1,20 +1,20 @@
 package nats
 
 import (
-	"fmt"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
 	"time"
 )
 
-type jetStreamSubscriber struct {
-	subscriber
-	js nats.JetStreamContext
-}
-
 type subscriber struct {
 	natsSub *nats.Subscription
 	options *SubscriberOptions
+	log     Logger
+}
+
+type jetStreamSubscriber struct {
+	subscriber
+	js nats.JetStreamContext
 }
 
 type pullSubscriber struct {
@@ -38,16 +38,18 @@ func (s *subscriber) Options() SubscriberOptions {
 }
 
 func (s *subscriber) Drain() {
+	s.log.Debug("subscriber drain called")
 	err := s.natsSub.Drain()
 	if err != nil {
-		fmt.Println(err)
+		s.log.Error("drain err: %v", err)
 	}
 }
 
 func (s *subscriber) Close() {
+	s.log.Debug("subscriber close called")
 	err := s.natsSub.Unsubscribe()
 	if err != nil {
-		fmt.Println(err)
+		s.log.Error("close err: %v", err)
 	}
 }
 

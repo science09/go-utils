@@ -10,6 +10,7 @@ type eventBusClient struct {
 	options *Options
 	js      nats.JetStreamContext
 	jsErr   error
+	log     Logger
 }
 
 func (client *eventBusClient) getJs() (nats.JetStreamContext, error) {
@@ -40,6 +41,7 @@ func (client *eventBusClient) CreatePublisher(options *PublisherOptions) (Publis
 	basePublisher := publisher{
 		conn:    client.conn,
 		options: *options,
+		log:     client.log,
 	}
 
 	if options.Queue == nil {
@@ -76,10 +78,11 @@ func (client *eventBusClient) CreateSubscriber(handler EventHandler, options *Su
 		options.Codec = GetDefaultCodec()
 	}
 
-	natsHandler := convertHandler2NatsHandler(options)
+	natsHandler := convertHandler2NatsHandler(options, client.log)
 
 	baseSub := subscriber{
 		options: options,
+		log:     client.log,
 	}
 
 	if options.Queue == nil {
@@ -103,6 +106,7 @@ func (client *eventBusClient) CreateSubscriber(handler EventHandler, options *Su
 	jsSub := jetStreamSubscriber{
 		subscriber: subscriber{
 			options: options,
+			log:     client.log,
 		},
 		js: js,
 	}
@@ -139,6 +143,7 @@ func (client *eventBusClient) CreatePullSubscriber(options *SubscriberOptions) (
 	pullSub := pullSubscriber{
 		subscriber: subscriber{
 			options: options,
+			log:     client.log,
 		},
 	}
 
@@ -192,6 +197,7 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 	chSub = chanSubscriber{
 		subscriber: subscriber{
 			options: options,
+			log:     client.log,
 		},
 		natsMsgChan: make(chan *nats.Msg, pendingMsgs),
 	}
@@ -249,6 +255,12 @@ func (client *eventBusClient) RemoveQueue(queue string) error {
 }
 
 func Open(options *Options) (EventBusClient, error) {
+	if options.Log == nil {
+		options.Log = getDefaultLogger(options.LogLevel)
+	} else {
+		options.Log.Level(options.LogLevel)
+	}
+
 	natsOpts := make([]nats.Option, 0)
 	natsOpts = append(natsOpts, nats.Timeout(options.Timeout))
 	if options.Handler != nil {
@@ -280,8 +292,7 @@ func Open(options *Options) (EventBusClient, error) {
 	case AEDS_AUTH_USER_PWD:
 		natsOpts = append(natsOpts, nats.UserInfo(options.EventBusDialer.User, options.EventBusDialer.Secret))
 	case AEDS_AUTH_TOKEN:
-		// todo
-		natsOpts = append(natsOpts, nats.Token(_EMPTY_))
+		natsOpts = append(natsOpts, nats.Token(options.EventBusDialer.Secret))
 	case AEDS_AUTH_JWT_TOKEN:
 		// todo
 		natsOpts = append(natsOpts, nats.UserJWT(nil, nil))
@@ -302,5 +313,6 @@ func Open(options *Options) (EventBusClient, error) {
 		options: options,
 		js:      js,
 		jsErr:   jsErr,
+		log:     options.Log,
 	}, nil
 }

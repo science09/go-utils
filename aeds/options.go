@@ -29,6 +29,7 @@ type AEDS_RETENTION_POLICY int
 type AEDS_RETENTION_DISCARD_POLICY int
 type AEDS_RETENTION_PERSIST_POLICY int
 type AEDS_AUTH_TYPE string
+type LogLevel int
 
 const (
 	AEDS_CONSUMER_START_ALL        AEDS_CONSUMER_DELIVER_POLICY = 0
@@ -50,6 +51,16 @@ const (
 	AEDS_RETENTION_PERSIST_FILE AEDS_RETENTION_PERSIST_POLICY = 1
 )
 
+const (
+	None LogLevel = 1 + iota
+	Fatal
+	Error
+	Warn
+	Info
+	Debug
+	Trace
+)
+
 var ErrConnInvalidDialer = errors.New("aeds invalid dialer config !")
 var ErrConnAccessDeny = errors.New("aeds connect access deny !")
 var ErrNotImplement = errors.New("aeds not implement yet !")
@@ -65,6 +76,16 @@ var ErrNoMessage = errors.New("aeds read message EOF !")
 
 // only network Timeout , can retry
 var ErrNetworkTimeout = errors.New("aeds connect Timeout !")
+
+type Logger interface {
+	Level(LogLevel) Logger
+	Fatal(string, ...interface{})
+	Error(string, ...interface{})
+	Warn(string, ...interface{})
+	Info(string, ...interface{})
+	Debug(string, ...interface{})
+	Trace(string, ...interface{})
+}
 
 type ConnectionHandler interface {
 	// disconnect callback
@@ -106,6 +127,10 @@ type Options struct {
 	Timeout time.Duration
 	// Handler callbacks when connection state change
 	Handler ConnectionHandler
+	// Log
+	Log Logger
+	// LogLevel
+	LogLevel LogLevel
 }
 
 // SubscriberOptions for event bus client subscribe

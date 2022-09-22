@@ -9,6 +9,7 @@ import (
 type publisher struct {
 	conn    *nats.Conn
 	options PublisherOptions
+	log     Logger
 }
 
 type jetStreamPublisher struct {
