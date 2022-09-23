@@ -120,7 +120,7 @@ type EventBusDialer struct {
 // Options for event bus client
 type Options struct {
 	// EventBusDialer connection config
-	EventBusDialer
+	EventBusDialer  `mapstructure:",squash"`
 	// some runtime connection options
 
 	// Timeout connection timeout

@@ -138,3 +138,13 @@ func (s *chanSubscriber) NextMsg(timeout time.Duration) (Msg, error) {
 func (s *chanSubscriber) EventChannel() <-chan Msg {
 	return s.msgChan
 }
+//@TODO: need close allocated channel ???
+func (s* chanSubscriber) Drain() {
+	  s.subscriber.Drain()
+	  close(s.msgChan)
+}
+
+func (s* chanSubscriber) Close() {
+	  s.subscriber.Close()
+	  close(s.msgChan)
+}

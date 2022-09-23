@@ -461,7 +461,9 @@ func consumerConfigGenerator(opts *SubscriberOptions) *nats.ConsumerConfig {
 		cfg.DeliverPolicy = nats.DeliverAllPolicy
 	}
 	if opts.AutoAck {
-		cfg.AckPolicy = nats.AckAllPolicy
+		//@TODO: only push mode subscriber allow ack none meaning auto ack ???
+		//cfg.AckPolicy = nats.AckAllPolicy
+		cfg.AckPolicy = nats.AckNonePolicy
 	} else {
 		cfg.AckPolicy = nats.AckExplicitPolicy
 	}
