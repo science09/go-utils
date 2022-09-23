@@ -3,6 +3,7 @@ package nats
 import (
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
+	"sync"
 	"time"
 )
 
@@ -26,6 +27,8 @@ type chanSubscriber struct {
 	subscriber
 	msgChan     chan Msg
 	natsMsgChan chan *nats.Msg
+	mu          sync.Mutex
+	closed      bool
 	js          nats.JetStreamContext
 }
 
@@ -127,6 +130,9 @@ func (s *chanSubscriber) RTState() (*RetentionState, error) {
 }
 
 func (s *chanSubscriber) NextMsg(timeout time.Duration) (Msg, error) {
+	if s.closed {
+		return nil, ErrClosedSubscriber
+	}
 	select {
 	case msg := <-s.msgChan:
 		return msg, nil
@@ -138,13 +144,26 @@ func (s *chanSubscriber) NextMsg(timeout time.Duration) (Msg, error) {
 func (s *chanSubscriber) EventChannel() <-chan Msg {
 	return s.msgChan
 }
+
 //@TODO: need close allocated channel ???
-func (s* chanSubscriber) Drain() {
-	  s.subscriber.Drain()
-	  close(s.msgChan)
+func (s *chanSubscriber) Drain() {
+	s.subscriber.Drain()
+	s.CloseChannel()
 }
 
-func (s* chanSubscriber) Close() {
-	  s.subscriber.Close()
-	  close(s.msgChan)
+func (s *chanSubscriber) Close() {
+	s.subscriber.Close()
+	s.CloseChannel()
+}
+
+func (s *chanSubscriber) CloseChannel() {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.closed = true
+	close(s.natsMsgChan)
+	close(s.msgChan)
+	s.mu.Unlock()
 }

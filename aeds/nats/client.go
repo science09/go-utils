@@ -3,6 +3,7 @@ package nats
 import (
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
+	"sync"
 )
 
 type eventBusClient struct {
@@ -199,6 +200,7 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 			options: options,
 			log:     client.log,
 		},
+		mu:          sync.Mutex{},
 		natsMsgChan: make(chan *nats.Msg, pendingMsgs),
 	}
 

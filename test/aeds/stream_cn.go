@@ -11,10 +11,9 @@ import (
 func main() {
 	Alive = 20 * time.Second
 	pubOpts := GetDefaultPubOpts()
-	//pubOpts.Queue = GetDefaultQueue()
+	pubOpts.Queue = GetDefaultQueue()
 	subOpts := GetDefaultStreamSubOpts()
-	//subOpts.Queue = GetSubQueue()
-	//subOpts.DeliverLast()
+	subOpts.Queue = GetSubQueue()
 
 	client, err := aedsimpl.Open(GetDefaultOpts())
 	if err != nil {
@@ -51,11 +50,12 @@ func main() {
 
 	msgCh := subscriber.EventChannel()
 	go func() {
-		for {
-			msg := <-msgCh
+		for msg := range msgCh {
 			eventData, _ := msg.EventData()
 			Pln("msg: %v", eventData)
+			msg.Ack()
 		}
+		Pln("Channel closed")
 	}()
 
 	go func() {

@@ -41,6 +41,7 @@ var (
 	ErrInvalidEventHandler  = errors.New("aeds: invalid event handler")
 	ErrQueueRequired        = errors.New("aeds: queue is required in pull subscriber")
 	ErrNoState              = errors.New("aeds: no state for non-persistent sub")
+	ErrClosedSubscriber     = errors.New("aeds: subscriber has been closed")
 )
 
 type message struct {
@@ -62,7 +63,7 @@ type baseCodec struct {
 
 type baseIdGenerator struct {
 	index  int64
-	mx     *sync.Mutex
+	mu     sync.Mutex
 	nextId func(int64) string
 }
 
@@ -90,8 +91,19 @@ func (msg *message) InProgress() error {
 }
 
 func (msg *message) Reply(event *Event) error {
-	reply := convertEvent2Msg(event)
-	return msg.natsMsg.RespondMsg(reply.natsMsg)
+	resp := convertEvent2Msg(event)
+	if msg.natsMsg.Header == nil {
+		return msg.natsMsg.RespondMsg(resp.natsMsg)
+	}
+	msgReply := msg.natsMsg.Header.Get(EventNeedReply)
+	if msgReply == _EMPTY_ || msgReply == msg.natsMsg.Reply {
+		return msg.natsMsg.RespondMsg(resp.natsMsg)
+	}
+	n := nats.Msg{
+		Reply: msgReply,
+		Sub:   msg.natsMsg.Sub,
+	}
+	return n.RespondMsg(resp.natsMsg)
 }
 
 func (msg *message) NeedReply() bool {
@@ -132,10 +144,10 @@ func (codec *baseCodec) Decode(event *Event) (interface{}, error) {
 }
 
 func (generator *baseIdGenerator) NextId() string {
-	generator.mx.Lock()
+	generator.mu.Lock()
 	id := generator.nextId(generator.index)
 	generator.index++
-	generator.mx.Unlock()
+	generator.mu.Unlock()
 	return id
 }
 
@@ -266,7 +278,7 @@ func GetDefaultCodec() EventDataCodec {
 func GetDefaultEventIdGenerator() EventIdGenerator {
 	return &baseIdGenerator{
 		index: 1,
-		mx:    &sync.Mutex{},
+		mu:    sync.Mutex{},
 		nextId: func(index int64) string {
 			return fmt.Sprintf("%d-%d", time.Now().UnixNano(), index)
 		},
@@ -314,6 +326,12 @@ func convertMsg2Event(msg *message) *Event {
 func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
 	if options.AutoAck {
 		return func(msg *nats.Msg) {
+			var err error
+			defer func() {
+				if err != nil {
+					log.Error("handle err: %v", err)
+				}
+			}()
 			result, event := options.Handler(&message{
 				natsMsg: msg,
 				codec:   options.Codec,
@@ -321,65 +339,46 @@ func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg
 			if msg.Reply == _EMPTY_ {
 				return
 			}
-			if result != EVENT_HANDLE_SUCCESS {
+			switch result {
+			case EVENT_HANDLE_SUCCESS:
+				defer func() {
+					if err != nil {
+						log.Error("in success ack, handle err: %v", err)
+					}
+					err = msg.Ack()
+				}()
+				if event == nil {
+					return
+				}
+				resp := convertEvent2Msg(event)
+				msgReply := msg.Header.Get(EventNeedReply)
+				if msgReply == _EMPTY_ || msgReply == msg.Reply {
+					err = msg.RespondMsg(resp.natsMsg)
+					return
+				}
+				n := nats.Msg{
+					Reply: msgReply,
+					Sub:   msg.Sub,
+				}
+				err = n.RespondMsg(resp.natsMsg)
+			case EVENT_HANDLE_NACK:
+				err = msg.Nak()
+			case EVENT_HANDLE_ASYNC:
+				err = msg.Term()
+			case EVENT_HANDLE_INPROGRESS:
+				err = msg.InProgress()
+			default:
 				return
-			}
-			if event == nil {
-				return
-			}
-			reply := convertEvent2Msg(event)
-			err := msg.RespondMsg(reply.natsMsg)
-			if err != nil {
-				log.Error("respond err: %v", err)
 			}
 		}
 	}
 	return func(msg *nats.Msg) {
-		var err error
-		defer func() {
-			if err != nil {
-				log.Error("handle err: %v", err)
-			}
-		}()
-		result, event := options.Handler(&message{
+		_, _ = options.Handler(&message{
 			natsMsg: msg,
 			codec:   options.Codec,
 		})
-		if msg.Reply == _EMPTY_ {
-			return
-		}
-		switch result {
-		case EVENT_HANDLE_SUCCESS:
-			defer func() {
-				if err != nil {
-					log.Error("in success ack, handle err: %v", err)
-				}
-				err = msg.Ack()
-			}()
-			if event == nil {
-				return
-			}
-			resp := convertEvent2Msg(event)
-			msgReply := msg.Header.Get(EventNeedReply)
-			if msgReply == _EMPTY_ || msgReply == msg.Reply {
-				err = msg.RespondMsg(resp.natsMsg)
-				return
-			}
-			n := nats.Msg{
-				Reply: msgReply,
-				Sub:   msg.Sub,
-			}
-			err = n.RespondMsg(resp.natsMsg)
-		case EVENT_HANDLE_NACK:
-			err = msg.Nak()
-		case EVENT_HANDLE_ASYNC:
-			err = msg.Term()
-		case EVENT_HANDLE_INPROGRESS:
-			err = msg.InProgress()
-		default:
-			return
-		}
 	}
+
 }
 
 func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.StreamInfo, error) {
@@ -406,7 +405,8 @@ func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.
 
 func getOrCreateConsumer(js nats.JetStreamContext, opts *SubscriberOptions, isPullMode bool) (*nats.ConsumerInfo, error) {
 	if opts.ConsumerName == _EMPTY_ {
-		return nil, ErrInvalidConsumerName
+		return nil, nil
+		//return nil, ErrInvalidConsumerName
 	}
 
 	if opts.Queue == nil || opts.Queue.QueueName == _EMPTY_ {

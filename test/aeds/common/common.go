@@ -114,6 +114,7 @@ func GetDefaultStreamSubOpts() *SubscriberOptions {
 		ConsumerName:  Consumer,
 		DeliverPolicy: AEDS_CONSUMER_START_ALL,
 		Handler:       defaultEventHandler,
+		AutoAck:       true,
 	}
 }
 

@@ -68,12 +68,14 @@ func streamSub(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aed
 		if count > 5 {
 			fmt.Printf("stop sub")
 			subscriber.Close()
+			//msg.NAck()
 			return aeds.EVENT_HANDLE_NACK, nil
 		}
 		event := msg.Event()
 		data, err := msg.EventData()
 		if err != nil {
 			Pln("msg.EventData err: %v", err)
+			//msg.Ack()
 			return aeds.EVENT_HANDLE_SUCCESS, nil
 		}
 		m := data.(map[string]interface{})
@@ -82,9 +84,11 @@ func streamSub(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aed
 		bytes, err := json.Marshal(m)
 		if err != nil {
 			Pln("json.Marshal err: %v", err)
+			//msg.Ack()
 			return aeds.EVENT_HANDLE_SUCCESS, nil
 		}
 		event.Data = bytes
+		//msg.Ack()1
 		return aeds.EVENT_HANDLE_SUCCESS, event
 	}, subOpts)
 	if err != nil {
