@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	. "github.com/apulisai/sdk/go-utils/aeds"
+	"github.com/golang/protobuf/proto"
 	"github.com/nats-io/nats.go"
 	"github.com/rs/zerolog"
 	"os"
@@ -33,6 +34,7 @@ var (
 	ErrInvalidBindTopics    = errors.New("aeds: invalid bind topics")
 	ErrInvalidCodec         = errors.New("aeds: invalid codec")
 	ErrUnsupportedCodecType = errors.New("aeds: unsupported codec content type")
+	ErrInvalidContent       = errors.New("aeds: invalid content data")
 	ErrTimeOut              = errors.New("aeds: time out")
 	ErrInvalidEventSource   = errors.New("aeds: invalid event source")
 	ErrInvalidEventId       = errors.New("aeds: invalid event id")
@@ -210,17 +212,50 @@ func GetDefaultCodec() EventDataCodec {
 				}
 				event.Data = bytes
 				event.DataContentType = AEDS_EVENT_CONTENT_JSON
-				return nil
+			case AEDS_EVENT_CONTENT_TEXT:
+				str, ok := data.(string)
+				if !ok {
+					return ErrInvalidContent
+				}
+				event.Data = []byte(str)
+			case AEDS_EVENT_CONTENT_BINARY:
+				bytes, ok := data.([]byte)
+				if !ok {
+					return ErrInvalidContent
+				}
+				event.Data = bytes
+			case AEDS_EVENT_CONTENT_PROTOBUF:
+				p, ok := data.(proto.Message)
+				if !ok {
+					return ErrInvalidContent
+				}
+				bytes, err := proto.Marshal(p)
+				if err != nil {
+					return err
+				}
+				event.Data = bytes
 			default:
 				return ErrUnsupportedCodecType
 			}
+			return nil
 		},
 		decode: func(event *Event) (interface{}, error) {
-			var data interface{}
 			switch event.DataContentType {
 			case AEDS_EVENT_CONTENT_JSON, _EMPTY_:
+				var data interface{}
 				err := json.Unmarshal(event.Data, &data)
 				return data, err
+			case AEDS_EVENT_CONTENT_TEXT:
+				return string(event.Data), nil
+			case AEDS_EVENT_CONTENT_BINARY:
+				return event.Data, nil
+			case AEDS_EVENT_CONTENT_PROTOBUF:
+				var data proto.Message
+				err := proto.Unmarshal(event.Data, data)
+				if err != nil {
+					return nil, err
+				}
+				return data, nil
 			default:
 				return nil, ErrUnsupportedCodecType
 			}
