@@ -101,6 +101,10 @@ func (s *pullSubscriber) FetchEvent(batch int, timeout time.Duration) ([]Msg, er
 	}
 	msgs := make([]Msg, 0)
 	for _, natsMsg := range natsMsgs {
+		if s.options.AutoAck {
+			err := natsMsg.Ack()
+			s.log.Error("aeds: auto ack err: %v", err)
+		}
 		msgs = append(msgs, &message{
 			natsMsg: natsMsg,
 			codec:   s.options.Codec,

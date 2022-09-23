@@ -22,11 +22,11 @@ func main() {
 	}
 	defer client.Drain()
 
-	err = client.RemoveQueue(Queue)
-	if err != nil {
-		Pln("client.RemoveQueue err: %v", err)
-		return
-	}
+	//err = client.RemoveQueue(Queue)
+	//if err != nil {
+	//	Pln("client.RemoveQueue err: %v", err)
+	//	return
+	//}
 
 	publisher, err := streamPubChan(client, pubOpts)
 	if err != nil {
@@ -34,12 +34,6 @@ func main() {
 		return
 	}
 	defer publisher.Close()
-
-	for i := 0; i < 10; i++ {
-		pubAck := publisher.UserPub(Topic, TestData(i))
-		Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
-		time.Sleep(Period)
-	}
 
 	subscriber, err := streamSubChan(client, subOpts)
 	if err != nil {
@@ -53,15 +47,15 @@ func main() {
 		for msg := range msgCh {
 			eventData, _ := msg.EventData()
 			Pln("msg: %v", eventData)
-			msg.Ack()
 		}
 		Pln("Channel closed")
 	}()
 
 	go func() {
-		for i := 0; i < 10; i++ {
-			pubAck := publisher.UserPub(Topic, TestData(i))
-			Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
+		for i := 0; i < 100; i++ {
+			publisher.UserPub(Topic, TestData(i))
+			//pubAck := publisher.UserPub(Topic, TestData(i))
+			//Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
 			time.Sleep(Period)
 		}
 	}()
@@ -86,11 +80,6 @@ func main() {
 			continue
 		}
 		event.Data = bytes
-		err = msg.Ack()
-		if err != nil {
-			Pln("msg.Ack err: %v", err)
-			continue
-		}
 		err = msg.Reply(event)
 		if err != nil {
 			Pln("msg.Reply err: %v", err)
@@ -118,7 +107,7 @@ func streamPubChan(client aeds.EventBusClient, pubOpts *aeds.PublisherOptions) (
 }
 
 func streamSubChan(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aeds.ChanSubscriber, error) {
-	subscriber, err := client.CreateChanSubscriber(0, subOpts)
+	subscriber, err := client.CreateChanSubscriber(10, subOpts)
 	if err != nil {
 		Pln("client.CreatePullSubscriber err: %v", err)
 		return nil, err

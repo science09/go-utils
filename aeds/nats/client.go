@@ -178,14 +178,29 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 			return
 		}
 		chSub.msgChan = make(chan Msg, pendingMsgs)
-		go func() {
+		chanHandler := func() {
 			for natsMsg := range chSub.natsMsgChan {
 				chSub.msgChan <- &message{
 					natsMsg: natsMsg,
 					codec:   options.Codec,
 				}
 			}
-		}()
+		}
+		if options.Queue != nil && options.AutoAck {
+			chanHandler = func() {
+				for natsMsg := range chSub.natsMsgChan {
+					err := natsMsg.Ack()
+					if err != nil {
+						client.log.Error("aeds: auto ack err: %v", err)
+					}
+					chSub.msgChan <- &message{
+						natsMsg: natsMsg,
+						codec:   options.Codec,
+					}
+				}
+			}
+		}
+		go chanHandler()
 	}()
 	if pendingMsgs < 0 {
 		pendingMsgs = 0
