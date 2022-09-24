@@ -168,6 +168,6 @@ func (s *chanSubscriber) CloseChannel() {
 	}
 	s.closed = true
 	close(s.natsMsgChan)
-	close(s.msgChan)
+	//close(s.msgChan)
 	s.mu.Unlock()
 }
