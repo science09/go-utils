@@ -158,3 +158,8 @@ func UserPubEventSubject(subject string) UserPubOpt {
 		event.Subject = subject
 	}
 }
+func UserPubEventSource(source string) UserPubOpt{
+	return func(event *Event) {
+		event.Source = source
+	}
+}
