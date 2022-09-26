@@ -149,7 +149,6 @@ func (s *chanSubscriber) EventChannel() <-chan Msg {
 	return s.msgChan
 }
 
-//@TODO: need close allocated channel ???
 func (s *chanSubscriber) Drain() {
 	s.subscriber.Drain()
 	s.CloseChannel()
@@ -168,6 +167,5 @@ func (s *chanSubscriber) CloseChannel() {
 	}
 	s.closed = true
 	close(s.natsMsgChan)
-	//close(s.msgChan)
 	s.mu.Unlock()
 }

@@ -460,6 +460,7 @@ func subOptsGenerator(opts *SubscriberOptions, isPullMode bool) []nats.SubOpt {
 	if !isPullMode {
 		natsOpts = append(natsOpts, nats.Durable(opts.ConsumerName))
 	}
+	natsOpts = append(natsOpts, nats.ManualAck())
 	natsOpts = append(natsOpts, nats.BindStream(opts.Queue.QueueName))
 
 	switch opts.DeliverPolicy {

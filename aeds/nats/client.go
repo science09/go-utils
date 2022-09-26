@@ -185,6 +185,7 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 					codec:   options.Codec,
 				}
 			}
+			close(chSub.msgChan)
 		}
 		if options.Queue != nil && options.AutoAck {
 			chanHandler = func() {

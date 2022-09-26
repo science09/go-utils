@@ -48,6 +48,13 @@ func main() {
 		Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
 		time.Sleep(Period)
 	}
+
+	subscriber1, err := streamSub(client, subOpts)
+	if err != nil {
+		Pln("streamSub err: %v", err)
+		return
+	}
+	defer subscriber1.Drain()
 	time.Sleep(Alive)
 }
 
@@ -88,7 +95,7 @@ func streamSub(client aeds.EventBusClient, subOpts *aeds.SubscriberOptions) (aed
 			return aeds.EVENT_HANDLE_SUCCESS, nil
 		}
 		event.Data = bytes
-		//msg.Ack()1
+		//msg.Ack()
 		return aeds.EVENT_HANDLE_SUCCESS, event
 	}, subOpts)
 	if err != nil {
