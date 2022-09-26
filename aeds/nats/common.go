@@ -86,6 +86,10 @@ func (msg *message) NAck() error {
 	return msg.natsMsg.Nak()
 }
 
+func (msg *message) Reject() error{
+	return msg.natsMsg.Term()
+}
+
 func (msg *message) InProgress() error {
 	return msg.natsMsg.InProgress()
 }
@@ -122,6 +126,13 @@ func (msg *message) Timestamp() time.Time {
 		msg.event = convertMsg2Event(msg)
 	}
 	return msg.event.Time
+}
+
+func (msg *message) Id() string{
+	if msg.event == nil {
+		msg.event = convertMsg2Event(msg)
+	}
+	return msg.event.ID
 }
 
 func (msg *message) Sequence() uint64 {
@@ -322,7 +333,43 @@ func convertMsg2Event(msg *message) *Event {
 		AEDSOrganization: msg.natsMsg.Header.Get(EventOrg),
 	}
 }
-
+func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
+		return func(msg *nats.Msg) {
+			var err error
+			result, event := options.Handler(&message{
+				natsMsg: msg,
+				codec:   options.Codec,
+			})
+			defer func() {
+				// do auto ack according to user callback return value
+				if err != nil {
+					log.Error("auto do msg reply err: %v", err)
+				}
+				switch result {
+				case EVENT_HANDLE_SUCCESS: err = msg.Ack()
+				case EVENT_HANDLE_NACK:    err = msg.Nak()
+				case EVENT_HANDLE_ASYNC:   // do nothing , ack is due to caller
+				case EVENT_HANDLE_INPROGRESS: err = msg.InProgress()
+				case EVENT_HANDLE_REJECT:     err = msg.Term()
+				default: log.Fatal("unknown subscriber callback handle result !")
+				}
+			}()
+			// do reply if necessary
+			if event != nil && result == EVENT_HANDLE_SUCCESS{
+				if msg.Reply != ""{
+					resp := convertEvent2Msg(event)
+					n := nats.Msg{
+						Reply: msg.Reply,
+						Sub:   msg.Sub,
+					}
+					err = n.RespondMsg(resp.natsMsg)
+				}else{
+					log.Warn("user callback provide data but request msg unexpect reply ,may wrong api call !")
+				}
+			}
+		}
+}
+/*
 func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
 	if options.AutoAck {
 		return func(msg *nats.Msg) {
@@ -379,7 +426,7 @@ func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg
 		})
 	}
 
-}
+}*/
 
 func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.StreamInfo, error) {
 	if queue.QueueName == _EMPTY_ {

@@ -12,12 +12,14 @@ type EventHandleResult int
 const (
 	// EVENT_HANDLE_SUCCESS indicate sdk to do ack automatically
 	EVENT_HANDLE_SUCCESS EventHandleResult = 0
-	// EVENT_HANDLE_NACK indicate sdk to do nack automatically (event error, should not send again)
+	// EVENT_HANDLE_NACK indicate sdk to do nack automatically which indicate mq can skip and proceed to next msg, may requeue it later
 	EVENT_HANDLE_NACK EventHandleResult = 1
 	// EVENT_HANDLE_ASYNC indicate sdk to forget it and add to pending ack WorkGroup,and user will deal with ack asynchronously in future
 	EVENT_HANDLE_ASYNC EventHandleResult = 2
-	// EVENT_HANDLE_INPROGRESS indicate MQ server should requeue this event
+	// EVENT_HANDLE_INPROGRESS indicate MQ server should delay and redelivery this message again
 	EVENT_HANDLE_INPROGRESS EventHandleResult = 3
+	// EVENT_HANDLE_REJECT indicte MQ server never delivery this message again
+	EVENT_HANDLE_REJECT     EventHandleResult = 4
 )
 
 type UserPubOpt func(*Event)
@@ -123,13 +125,17 @@ type PubAck interface {
 type Msg interface {
 	// Topic convinent wrapper to fetch topic from event
 	Topic() string
+	// id set from client sdk
+	Id   () string
 	// Event get event data transfer
 	Event() *Event
 	// Ack user asynchronously ack
 	Ack() error
-	// NAck user asynchronously nack,tell the MQ server to discard the event
+	// NAck user asynchronously nack,tell the MQ server to temporary jump to next msg and requeue later
 	NAck() error
-	// InProgress userbusy , should retry workGroup event next time
+	//@TODO: tell MQ server never delivery this msg again , something dead letter queue
+	Reject() error
+	// InProgress user busy , should retry workGroup event next time
 	InProgress() error
 	// Reply [experiment] user asynchronously reply , according to received message context
 	Reply(*Event) error
