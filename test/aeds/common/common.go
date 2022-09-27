@@ -81,7 +81,7 @@ func GetDefaultPubOpts() *PublisherOptions {
 
 func GetDefaultQueue() *RetentionPolicy {
 	return &RetentionPolicy{
-		QueuePolicy:  AEDS_QUEUE_POLICY_STANDARD,
+		QueuePolicy:  AEDS_QUEUE_POLICY_CREATE,
 		MaxAge:       24 * time.Hour,
 		MaxBytes:     1 << 20,
 		MaxMsgs:      1 << 10,

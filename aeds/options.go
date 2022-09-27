@@ -40,14 +40,16 @@ const (
 )
 
 const (
-	// AEDS_QUEUE_POLICY_STANDARD create queue, if existed, do not check whether config is same or not
-	AEDS_QUEUE_POLICY_STANDARD AEDS_QUEUE_POLICY = iota
-	// AEDS_QUEUE_POLICY_UNCHECK do not check whether queue is existed or not, but queue name must not be empty
+	// AEDS_QUEUE_POLICY_CREATE create a queue, if existed, do not check whether config is same or not
+	AEDS_QUEUE_POLICY_CREATE AEDS_QUEUE_POLICY = iota
+	// AEDS_QUEUE_POLICY_UNCHECK do not check whether queue is existed or not
 	AEDS_QUEUE_POLICY_UNCHECK
-	// AEDS_QUEUE_POLICY_SOFT queue mast be existed, will not create queue
-	AEDS_QUEUE_POLICY_SOFT
-	// AEDS_QUEUE_POLICY_FORCE create queue, if existed, force update queue config to current retention policy config
-	AEDS_QUEUE_POLICY_FORCE
+	// AEDS_QUEUE_POLICY_OPEN queue mast be existed, will not create queue
+	AEDS_QUEUE_POLICY_OPEN
+	// AEDS_QUEUE_POLICY_REPLACE create a queue, if existed, force update queue config to current retention policy config
+	AEDS_QUEUE_POLICY_REPLACE
+	// AEDS_QUEUE_POLICY_NEW create a queue that must not be existed
+	AEDS_QUEUE_POLICY_NEW
 )
 
 const (

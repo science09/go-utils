@@ -31,6 +31,7 @@ const (
 var (
 	ErrInvalidQueueName     = errors.New("aeds: invalid queue name")
 	ErrInvalidQueuePolicy   = errors.New("aeds: invalid queue policy")
+	ErrQueueExisted         = errors.New("aeds: queue has been existed")
 	ErrInvalidConsumerName  = errors.New("aeds: invalid consumer name")
 	ErrInvalidBindTopics    = errors.New("aeds: invalid bind topics")
 	ErrInvalidCodec         = errors.New("aeds: invalid codec")
@@ -440,9 +441,19 @@ func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.
 	case AEDS_QUEUE_POLICY_UNCHECK:
 		// return nil info
 		return nil, nil
-	case AEDS_QUEUE_POLICY_SOFT:
+	case AEDS_QUEUE_POLICY_OPEN:
 		return js.StreamInfo(queue.QueueName)
-	case AEDS_QUEUE_POLICY_STANDARD:
+	case AEDS_QUEUE_POLICY_NEW:
+		_, err := js.StreamInfo(queue.QueueName)
+		if err == nil {
+			return nil, ErrQueueExisted
+		}
+		if err != nats.ErrStreamNotFound {
+			return nil, err
+		}
+		config := jetStreamConfigGenerator(queue)
+		return js.AddStream(config)
+	case AEDS_QUEUE_POLICY_CREATE:
 		streamInfo, err := js.StreamInfo(queue.QueueName)
 		if err == nil {
 			return streamInfo, nil
@@ -452,7 +463,7 @@ func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.
 		}
 		config := jetStreamConfigGenerator(queue)
 		return js.AddStream(config)
-	case AEDS_QUEUE_POLICY_FORCE:
+	case AEDS_QUEUE_POLICY_REPLACE:
 		streamInfo, err := js.StreamInfo(queue.QueueName)
 		if err != nil && err != nats.ErrStreamNotFound {
 			return nil, err
