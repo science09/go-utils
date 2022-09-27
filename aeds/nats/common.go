@@ -436,17 +436,10 @@ func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg
 }*/
 
 func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.StreamInfo, error) {
-	if queue.QueueName == _EMPTY_ {
-		return nil, ErrInvalidQueueName
-	}
 	switch queue.QueuePolicy {
 	case AEDS_QUEUE_POLICY_UNCHECK:
-		// todo maybe return nil
-		return &nats.StreamInfo{
-			Config: nats.StreamConfig{
-				Name: queue.QueueName,
-			},
-		}, nil
+		// return nil info
+		return nil, nil
 	case AEDS_QUEUE_POLICY_SOFT:
 		return js.StreamInfo(queue.QueueName)
 	case AEDS_QUEUE_POLICY_STANDARD:
