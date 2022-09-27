@@ -29,6 +29,7 @@ type AEDS_RETENTION_POLICY int
 type AEDS_RETENTION_DISCARD_POLICY int
 type AEDS_RETENTION_PERSIST_POLICY int
 type AEDS_AUTH_TYPE string
+type AEDS_QUEUE_POLICY int
 type LogLevel int
 
 const (
@@ -36,6 +37,17 @@ const (
 	AEDS_CONSUMER_START_SEQUENCE   AEDS_CONSUMER_DELIVER_POLICY = 1
 	AEDS_CONSUMER_START_AFTER_TIME AEDS_CONSUMER_DELIVER_POLICY = 2
 	AEDS_CONSUMER_LAST             AEDS_CONSUMER_DELIVER_POLICY = 3
+)
+
+const (
+	// AEDS_QUEUE_POLICY_STANDARD create queue, if existed, do not check whether config is same or not
+	AEDS_QUEUE_POLICY_STANDARD AEDS_QUEUE_POLICY = iota
+	// AEDS_QUEUE_POLICY_UNCHECK do not check whether queue is existed or not, but queue name must not be empty
+	AEDS_QUEUE_POLICY_UNCHECK
+	// AEDS_QUEUE_POLICY_SOFT queue mast be existed, will not create queue
+	AEDS_QUEUE_POLICY_SOFT
+	// AEDS_QUEUE_POLICY_FORCE create queue, if existed, force update queue config to current retention policy config
+	AEDS_QUEUE_POLICY_FORCE
 )
 
 const (
@@ -120,7 +132,7 @@ type EventBusDialer struct {
 // Options for event bus client
 type Options struct {
 	// EventBusDialer connection config
-	EventBusDialer  `mapstructure:",squash"`
+	EventBusDialer `mapstructure:",squash"`
 	// some runtime connection options
 
 	// Timeout connection timeout
@@ -174,6 +186,8 @@ type PublisherOptions struct {
 }
 
 type RetentionPolicy struct {
+	// QueuePolicy uncheck, soft, standard, force
+	QueuePolicy AEDS_QUEUE_POLICY
 	// MaxAge maximum time preserved
 	MaxAge time.Duration
 	// MaxBytes maximum bytes in queue or stream

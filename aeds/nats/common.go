@@ -30,6 +30,7 @@ const (
 
 var (
 	ErrInvalidQueueName     = errors.New("aeds: invalid queue name")
+	ErrInvalidQueuePolicy   = errors.New("aeds: invalid queue policy")
 	ErrInvalidConsumerName  = errors.New("aeds: invalid consumer name")
 	ErrInvalidBindTopics    = errors.New("aeds: invalid bind topics")
 	ErrInvalidCodec         = errors.New("aeds: invalid codec")
@@ -86,7 +87,7 @@ func (msg *message) NAck() error {
 	return msg.natsMsg.Nak()
 }
 
-func (msg *message) Reject() error{
+func (msg *message) Reject() error {
 	return msg.natsMsg.Term()
 }
 
@@ -128,7 +129,7 @@ func (msg *message) Timestamp() time.Time {
 	return msg.event.Time
 }
 
-func (msg *message) Id() string{
+func (msg *message) Id() string {
 	if msg.event == nil {
 		msg.event = convertMsg2Event(msg)
 	}
@@ -334,41 +335,47 @@ func convertMsg2Event(msg *message) *Event {
 	}
 }
 func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
-		return func(msg *nats.Msg) {
-			var err error
-			result, event := options.Handler(&message{
-				natsMsg: msg,
-				codec:   options.Codec,
-			})
-			defer func() {
-				// do auto ack according to user callback return value
-				if err != nil {
-					log.Error("auto do msg reply err: %v", err)
+	return func(msg *nats.Msg) {
+		var err error
+		result, event := options.Handler(&message{
+			natsMsg: msg,
+			codec:   options.Codec,
+		})
+		defer func() {
+			// do auto ack according to user callback return value
+			if err != nil {
+				log.Error("auto do msg reply err: %v", err)
+			}
+			switch result {
+			case EVENT_HANDLE_SUCCESS:
+				err = msg.Ack()
+			case EVENT_HANDLE_NACK:
+				err = msg.Nak()
+			case EVENT_HANDLE_ASYNC: // do nothing , ack is due to caller
+			case EVENT_HANDLE_INPROGRESS:
+				err = msg.InProgress()
+			case EVENT_HANDLE_REJECT:
+				err = msg.Term()
+			default:
+				log.Fatal("unknown subscriber callback handle result !")
+			}
+		}()
+		// do reply if necessary
+		if event != nil && result == EVENT_HANDLE_SUCCESS {
+			if msg.Reply != "" {
+				resp := convertEvent2Msg(event)
+				n := nats.Msg{
+					Reply: msg.Reply,
+					Sub:   msg.Sub,
 				}
-				switch result {
-				case EVENT_HANDLE_SUCCESS: err = msg.Ack()
-				case EVENT_HANDLE_NACK:    err = msg.Nak()
-				case EVENT_HANDLE_ASYNC:   // do nothing , ack is due to caller
-				case EVENT_HANDLE_INPROGRESS: err = msg.InProgress()
-				case EVENT_HANDLE_REJECT:     err = msg.Term()
-				default: log.Fatal("unknown subscriber callback handle result !")
-				}
-			}()
-			// do reply if necessary
-			if event != nil && result == EVENT_HANDLE_SUCCESS{
-				if msg.Reply != ""{
-					resp := convertEvent2Msg(event)
-					n := nats.Msg{
-						Reply: msg.Reply,
-						Sub:   msg.Sub,
-					}
-					err = n.RespondMsg(resp.natsMsg)
-				}else{
-					log.Warn("user callback provide data but request msg unexpect reply ,may wrong api call !")
-				}
+				err = n.RespondMsg(resp.natsMsg)
+			} else {
+				log.Warn("user callback provide data but request msg unexpect reply ,may wrong api call !")
 			}
 		}
+	}
 }
+
 /*
 func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
 	if options.AutoAck {
@@ -432,22 +439,71 @@ func getOrCreateStream(js nats.JetStreamContext, queue *RetentionPolicy) (*nats.
 	if queue.QueueName == _EMPTY_ {
 		return nil, ErrInvalidQueueName
 	}
-
-	streamInfo, err := js.StreamInfo(queue.QueueName)
-	if err == nil {
-		return streamInfo, nil
+	switch queue.QueuePolicy {
+	case AEDS_QUEUE_POLICY_UNCHECK:
+		// todo maybe return nil
+		return &nats.StreamInfo{
+			Config: nats.StreamConfig{
+				Name: queue.QueueName,
+			},
+		}, nil
+	case AEDS_QUEUE_POLICY_SOFT:
+		return js.StreamInfo(queue.QueueName)
+	case AEDS_QUEUE_POLICY_STANDARD:
+		streamInfo, err := js.StreamInfo(queue.QueueName)
+		if err == nil {
+			return streamInfo, nil
+		}
+		if err != nats.ErrStreamNotFound {
+			return nil, err
+		}
+		config := jetStreamConfigGenerator(queue)
+		return js.AddStream(config)
+	case AEDS_QUEUE_POLICY_FORCE:
+		streamInfo, err := js.StreamInfo(queue.QueueName)
+		if err != nil && err != nats.ErrStreamNotFound {
+			return nil, err
+		}
+		config := jetStreamConfigGenerator(queue)
+		if err == nil {
+			if compareStreamConfig(&streamInfo.Config, config) {
+				return streamInfo, nil
+			}
+			return js.UpdateStream(config)
+		}
+		return js.AddStream(config)
+	default:
+		return nil, ErrInvalidQueuePolicy
 	}
+}
 
-	if err != nats.ErrStreamNotFound {
-		return nil, err
+func compareStreamConfig(a, b *nats.StreamConfig) bool {
+	subjectMap := make(map[string]bool)
+	for _, sub := range a.Subjects {
+		subjectMap[sub] = false
 	}
-
-	if len(queue.BindTopics) == 0 {
-		return nil, ErrInvalidBindTopics
+	for _, sub := range a.Subjects {
+		_, ok := subjectMap[sub]
+		if !ok {
+			return false
+		}
+		subjectMap[sub] = true
 	}
-	config := jetStreamConfigGenerator(queue)
-	streamInfo, err = js.AddStream(config)
-	return streamInfo, err
+	for _, existed := range subjectMap {
+		if !existed {
+			return false
+		}
+	}
+	return a.Name == b.Name &&
+		a.MaxAge == b.MaxAge &&
+		a.MaxBytes == b.MaxBytes &&
+		a.MaxMsgs == b.MaxMsgs &&
+		a.MaxMsgSize == b.MaxMsgSize &&
+		a.Retention == b.Retention &&
+		a.Discard == b.Discard &&
+		a.Duplicates == b.Duplicates &&
+		a.Storage == b.Storage &&
+		a.MaxConsumers == b.MaxConsumers
 }
 
 func getOrCreateConsumer(js nats.JetStreamContext, opts *SubscriberOptions, isPullMode bool) (*nats.ConsumerInfo, error) {
