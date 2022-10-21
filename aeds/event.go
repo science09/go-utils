@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"log"
 	"time"
@@ -118,7 +119,7 @@ func (evt *Event) SetData(data interface{}, schema string) *Event {
 // use xml.Encode as user data encoder
 func (evt *Event) SetDataXML(data interface{}, schema string) *Event {
 	var err error
-	if evt.Data, _ = xml.Marshal(data); err != nil {
+	if evt.Data, err = xml.Marshal(data); err != nil {
 		log.Printf("aeds marshal xml error:%+v !", err)
 		return nil
 	}
@@ -128,18 +129,26 @@ func (evt *Event) SetDataXML(data interface{}, schema string) *Event {
 }
 
 // use proto.Encode as user data encoder
-func (evt *Event) SetDataProtobuf(data proto.Message, schema string) *Event {
+func (evt *Event) SetDataProtobuf(data proto.Message, schema string, useProtoJson bool) *Event {
 	var err error
-	if evt.Data, _ = proto.Marshal(data); err != nil {
-		log.Printf("aeds marshal protobuf error:%+v !", err)
-		return nil
+	if !useProtoJson{
+		if evt.Data, err = proto.Marshal(data); err != nil {
+			log.Printf("aeds marshal protobuf error:%+v !", err)
+			return nil
+		}
+		evt.DataContentType = AEDS_EVENT_CONTENT_PROTOBUF
+	}else{
+		if evt.Data, err = protojson.Marshal(data);err != nil{
+			log.Printf("aeds marshal protojson error:%+v !",err)
+			return nil
+		}
+		evt.DataContentType = AEDS_EVENT_CONTENT_JSON
 	}
 	if len(schema) == 0 {
 		evt.DataSchema = string(data.ProtoReflect().Descriptor().FullName())
 	} else {
 		evt.DataSchema = schema
 	}
-	evt.DataContentType = AEDS_EVENT_CONTENT_PROTOBUF
 	return evt
 }
 
@@ -199,16 +208,19 @@ func (evt *Event) FetchDataXml(data interface{}) error {
 
 // use proto.Decode as user data decoder
 func (evt *Event) FetchDataProtobuf(message proto.Message, schema string) error {
-	if !evt.IsUserDataProtobuf() {
-		return errors.New("event payload contenttype is not protobuf !!!")
-	}
 	if len(schema) == 0 {
 		schema = string(message.ProtoReflect().Descriptor().FullName())
 	}
 	if evt.DataSchema != schema {
 		return errors.New("event payload protobuf schema mismatch !!!")
 	}
-	return proto.Unmarshal(evt.Data, message)
+	if evt.IsUserDataProtobuf(){
+		return proto.Unmarshal(evt.Data,message)
+	}else if evt.IsUserDataJson(){
+		return protojson.Unmarshal(evt.Data,message)
+	}else{
+		return errors.New("event payload contenttype is not protobuf !!!")
+	}
 }
 
 // use proto.Decode as user data decoder

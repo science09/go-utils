@@ -137,10 +137,12 @@ type Options struct {
 	EventBusDialer `mapstructure:",squash"`
 	// some runtime connection options
 
+	//@add: indicate application use proto json as encoder for debug purpose
+	ProtoJson bool
 	// Timeout connection timeout
-	Timeout time.Duration
+	Timeout   time.Duration
 	// Handler callbacks when connection state change
-	Handler ConnectionHandler
+	Handler   ConnectionHandler
 	// Log
 	Log Logger
 	// LogLevel
