@@ -353,7 +353,7 @@ func (client *eventBusClient) RemoveQueue(queue string) error {
 		return err
 	}
 	err = js.DeleteStream(queue)
-	return err
+	return translateAedsError(err)
 }
 
 func Open(options *Options) (EventBusClient, error) {

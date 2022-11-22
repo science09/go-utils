@@ -91,6 +91,9 @@ var ErrNoMessage = errors.New("aeds read message EOF !")
 // only network Timeout , can retry
 var ErrNetworkTimeout = errors.New("aeds connect Timeout !")
 
+// stream not found
+var ErrStreamNotFound = errors.New("streams not found")
+
 type Logger interface {
 	Level(LogLevel) Logger
 	Fatal(string, ...interface{})
@@ -140,9 +143,9 @@ type Options struct {
 	//@add: indicate application use proto json as encoder for debug purpose
 	ProtoJson bool
 	// Timeout connection timeout
-	Timeout   time.Duration
+	Timeout time.Duration
 	// Handler callbacks when connection state change
-	Handler   ConnectionHandler
+	Handler ConnectionHandler
 	// Log
 	Log Logger
 	// LogLevel
@@ -332,4 +335,8 @@ func ErrIsNoMessage(err error) bool {
 // may retry operations next times
 func ErrIsNetworkTimeout(err error) bool {
 	return errors.Is(err, ErrNetworkTimeout)
+}
+
+func ErrIsStreamNotFound(err error) bool {
+	return errors.Is(err, ErrStreamNotFound)
 }
