@@ -23,6 +23,14 @@ type pullSubscriber struct {
 	js nats.JetStreamContext
 }
 
+type pullChanSubscriber struct {
+	subscriber
+	js      nats.JetStreamContext
+	msgChan chan Msg
+	mu      sync.Mutex
+	closed  bool
+}
+
 type chanSubscriber struct {
 	subscriber
 	msgChan     chan Msg
@@ -113,6 +121,39 @@ func (s *pullSubscriber) FetchEvent(batch int, timeout time.Duration) ([]Msg, er
 	return msgs, nil
 }
 
+func (s *pullChanSubscriber) FetchEvent(timeout time.Duration) (Msg, error) {
+	if s.closed {
+		return nil, ErrClosedSubscriber
+	}
+	select {
+	case msg := <-s.msgChan:
+		return msg, nil
+	case <-time.After(timeout):
+		return nil, ErrTimeOut
+	}
+}
+
+func (s *pullChanSubscriber) EventChannel() <-chan Msg {
+	return s.msgChan
+}
+
+func (s *pullChanSubscriber) RTState() (*RetentionState, error) {
+	streamInfo, err := s.js.StreamInfo(s.options.Queue.QueueName)
+	if err != nil {
+		return nil, err
+	}
+	state := streamInfo.State
+	return &RetentionState{
+		Msgs:      state.Msgs,
+		Bytes:     state.Bytes,
+		FirstSeq:  state.FirstSeq,
+		FirstTime: state.FirstTime,
+		LastSeq:   state.LastSeq,
+		LastTime:  state.LastTime,
+		Consumers: state.Consumers,
+	}, nil
+}
+
 func (s *chanSubscriber) RTState() (*RetentionState, error) {
 	if s.js == nil {
 		return nil, ErrNoState
@@ -167,5 +208,20 @@ func (s *chanSubscriber) CloseChannel() {
 	}
 	s.closed = true
 	close(s.natsMsgChan)
+	s.mu.Unlock()
+}
+
+func (s *pullChanSubscriber) Close() {
+	s.subscriber.Close()
+	s.CloseChannel()
+}
+
+func (s *pullChanSubscriber) CloseChannel() {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.closed = true
 	s.mu.Unlock()
 }

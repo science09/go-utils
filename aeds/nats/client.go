@@ -170,6 +170,89 @@ func (client *eventBusClient) CreatePullSubscriber(options *SubscriberOptions) (
 	return &pullSub, err
 }
 
+func (client *eventBusClient) CreatePullChanSubscriber(options *SubscriberOptions) (PullChanSubscriber, error) {
+	var err error
+	var pullChanSub pullChanSubscriber
+	defer func() {
+		if err != nil {
+			return
+		}
+		pullChanSub.msgChan = make(chan Msg)
+		pullChanHandler := func() {
+			for !pullChanSub.closed {
+				msgs, err := pullChanSub.natsSub.Fetch(1, nats.MaxWait(client.options.Timeout))
+				if err != nil {
+					client.log.Debug("aeds: pull chan fetch event err: %v", err)
+					continue
+				}
+				pullChanSub.msgChan <- &message{
+					natsMsg: msgs[0],
+					codec:   options.Codec,
+				}
+			}
+			close(pullChanSub.msgChan)
+		}
+		if options.Queue != nil && options.AutoAck {
+			pullChanHandler = func() {
+				for !pullChanSub.closed {
+					msgs, err := pullChanSub.natsSub.Fetch(1, nats.MaxWait(client.options.Timeout))
+					if err != nil {
+						client.log.Debug("aeds: pull chan fetch event err: %v", err)
+						continue
+					}
+					err = msgs[0].Ack()
+					if err != nil {
+						client.log.Error("aeds: auto ack err: %v", err)
+					}
+					pullChanSub.msgChan <- &message{
+						natsMsg: msgs[0],
+						codec:   options.Codec,
+					}
+				}
+				close(pullChanSub.msgChan)
+			}
+		}
+		go pullChanHandler()
+	}()
+
+	if options.Queue == nil {
+		return nil, ErrQueueRequired
+	}
+
+	if options.Codec == nil {
+		options.Codec = GetDefaultCodec()
+	}
+
+	pullChanSub = pullChanSubscriber{
+		subscriber: subscriber{
+			options: options,
+			log:     client.log,
+		},
+		mu: sync.Mutex{},
+	}
+
+	js, err := client.getJs()
+	if err != nil {
+		return nil, err
+	}
+	pullChanSub.js = js
+
+	_, err = getOrCreateStream(js, options.Queue)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = getOrCreateConsumer(js, options, true)
+	if err != nil {
+		return nil, err
+	}
+
+	natsOpts := subOptsGenerator(options, true)
+	// Attention: workGroup not supported here
+	pullChanSub.natsSub, err = js.PullSubscribe(options.Topic, options.ConsumerName, natsOpts...)
+	return &pullChanSub, err
+}
+
 func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *SubscriberOptions) (ChanSubscriber, error) {
 	var err error
 	var chSub chanSubscriber

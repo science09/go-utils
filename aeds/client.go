@@ -19,7 +19,7 @@ const (
 	// EVENT_HANDLE_INPROGRESS indicate MQ server should delay and redelivery this message again
 	EVENT_HANDLE_INPROGRESS EventHandleResult = 3
 	// EVENT_HANDLE_REJECT indicte MQ server never delivery this message again
-	EVENT_HANDLE_REJECT     EventHandleResult = 4
+	EVENT_HANDLE_REJECT EventHandleResult = 4
 )
 
 type UserPubOpt func(*Event)
@@ -35,6 +35,8 @@ type EventBusClient interface {
 	CreateSubscriber(handler EventHandler, options *SubscriberOptions) (Subscriber, error)
 	// CreatePullSubscriber create pull subscriber, Attention: workGroup not supported here
 	CreatePullSubscriber(options *SubscriberOptions) (PullSubscriber, error)
+	// CreatePullChanSubscriber create pull chan subscriber, Attention: workGroup not supported here
+	CreatePullChanSubscriber(options *SubscriberOptions) (PullChanSubscriber, error)
 	// CreateChanSubscriber create a chan subscriber with pendingMsgs, pendingMsgs defined chan capacity
 	CreateChanSubscriber(pendingMsgs int, options *SubscriberOptions) (ChanSubscriber, error)
 	// DriverName layer MQ based driver name
@@ -84,6 +86,15 @@ type PullSubscriber interface {
 	FetchEvent(batch int, timeout time.Duration) ([]Msg, error)
 }
 
+type PullChanSubscriber interface {
+	// Subscriber common subscriber interface
+	Subscriber
+	// FetchEvent fetch next event manually, and do ack asynchronously
+	FetchEvent(timeout time.Duration) (Msg, error)
+	// EventChannel retrieve a channel which can be intergrated into caller's thread
+	EventChannel() <-chan Msg
+}
+
 type ChanSubscriber interface {
 	// Subscriber common subscriber interface
 	Subscriber
@@ -126,7 +137,7 @@ type Msg interface {
 	// Topic convinent wrapper to fetch topic from event
 	Topic() string
 	// id set from client sdk
-	Id   () string
+	Id() string
 	// Event get event data transfer
 	Event() *Event
 	// Ack user asynchronously ack
@@ -164,7 +175,7 @@ func UserPubEventSubject(subject string) UserPubOpt {
 		event.Subject = subject
 	}
 }
-func UserPubEventSource(source string) UserPubOpt{
+func UserPubEventSource(source string) UserPubOpt {
 	return func(event *Event) {
 		event.Source = source
 	}
