@@ -131,15 +131,15 @@ func (evt *Event) SetDataXML(data interface{}, schema string) *Event {
 // use proto.Encode as user data encoder
 func (evt *Event) SetDataProtobuf(data proto.Message, schema string, useProtoJson bool) *Event {
 	var err error
-	if !useProtoJson{
+	if !useProtoJson {
 		if evt.Data, err = proto.Marshal(data); err != nil {
-			log.Printf("aeds marshal protobuf error:%+v !", err)
+			log.Fatalf("aeds marshal protobuf error:%+v !", err)
 			return nil
 		}
 		evt.DataContentType = AEDS_EVENT_CONTENT_PROTOBUF
-	}else{
-		if evt.Data, err = protojson.Marshal(data);err != nil{
-			log.Printf("aeds marshal protojson error:%+v !",err)
+	} else {
+		if evt.Data, err = protojson.Marshal(data); err != nil {
+			log.Fatalf("aeds marshal protojson error:%+v !", err)
 			return nil
 		}
 		evt.DataContentType = AEDS_EVENT_CONTENT_JSON
@@ -214,11 +214,11 @@ func (evt *Event) FetchDataProtobuf(message proto.Message, schema string) error 
 	if evt.DataSchema != schema {
 		return errors.New("event payload protobuf schema mismatch !!!")
 	}
-	if evt.IsUserDataProtobuf(){
-		return proto.Unmarshal(evt.Data,message)
-	}else if evt.IsUserDataJson(){
-		return protojson.Unmarshal(evt.Data,message)
-	}else{
+	if evt.IsUserDataProtobuf() {
+		return proto.Unmarshal(evt.Data, message)
+	} else if evt.IsUserDataJson() {
+		return protojson.Unmarshal(evt.Data, message)
+	} else {
 		return errors.New("event payload contenttype is not protobuf !!!")
 	}
 }
