@@ -94,6 +94,9 @@ var ErrNetworkTimeout = errors.New("aeds connect Timeout !")
 // stream not found
 var ErrStreamNotFound = errors.New("streams not found")
 
+// @add:  stream cannot add new message  because something like exceed limit or unauthorized or stream not exists
+var ErrStreamCannotWrite = errors.New("stream message cannot write !")
+
 type Logger interface {
 	Level(LogLevel) Logger
 	Fatal(string, ...interface{})
@@ -339,4 +342,8 @@ func ErrIsNetworkTimeout(err error) bool {
 
 func ErrIsStreamNotFound(err error) bool {
 	return errors.Is(err, ErrStreamNotFound)
+}
+
+func ErrIsStreamCannotWrite(err error) bool {
+	return errors.Is(err, ErrStreamCannotWrite)
 }
