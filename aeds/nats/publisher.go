@@ -334,5 +334,6 @@ func (ack *pubAck) Event() *Event {
 	return ack.event
 }
 func (ack *pubAck) Error() error {
-	return ack.err
+	//return ack.err
+	return translateWithAedsPubError(ack.err)
 }

@@ -95,7 +95,7 @@ var ErrNetworkTimeout = errors.New("aeds connect Timeout !")
 var ErrStreamNotFound = errors.New("streams not found")
 
 // @add:  stream cannot add new message  because something like exceed limit or unauthorized or stream not exists
-var ErrStreamCannotWrite = errors.New("stream message cannot write !")
+var ErrStreamCannotWrite = errors.New("stream message cannot write :")
 
 type Logger interface {
 	Level(LogLevel) Logger

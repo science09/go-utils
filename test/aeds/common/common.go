@@ -81,13 +81,13 @@ func GetDefaultPubOpts() *PublisherOptions {
 
 func GetDefaultQueue() *RetentionPolicy {
 	return &RetentionPolicy{
-		QueuePolicy:  AEDS_QUEUE_POLICY_CREATE,
+		QueuePolicy:  AEDS_QUEUE_POLICY_REPLACE,
 		MaxAge:       24 * time.Hour,
-		MaxBytes:     1 << 20,
-		MaxMsgs:      1 << 10,
-		MaxMsgSize:   1 << 10,
+		MaxBytes:     1024,
+		MaxMsgs:      10,
+		MaxMsgSize:   1024,
 		Retention:    AEDS_RETENTION_LIMITS,
-		Discard:      AEDS_RETENTION_DISCARD_OLD,
+		Discard:      AEDS_RETENTION_DISCARD_NEW,
 		DeDuplicate:  1 * time.Minute,
 		QueueName:    Queue,
 		BindTopics:   BindTopics,

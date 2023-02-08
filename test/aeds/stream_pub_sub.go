@@ -6,6 +6,7 @@ import (
 	"github.com/apulisai/sdk/go-utils/aeds"
 	aedsimpl "github.com/apulisai/sdk/go-utils/aeds/impl"
 	. "github.com/apulisai/sdk/go-utils/test/aeds/common"
+	"log"
 	"time"
 )
 
@@ -24,7 +25,7 @@ func main() {
 	defer client.Drain()
 
 	err = client.RemoveQueue(Queue)
-	if err != nil {
+	if err != nil && !aeds.ErrIsStreamNotFound(err) {
 		Pln("client.RemoveQueue err: %v", err)
 		return
 	}
@@ -45,6 +46,14 @@ func main() {
 
 	for i := 0; i < 10; i++ {
 		pubAck := publisher.UserPub(Topic, TestData(i))
+		if err := pubAck.Error(); err != nil {
+			if aeds.ErrIsStreamCannotWrite(err) {
+				Pln("pub message failed :%v", err.Error())
+			} else {
+				log.Fatalf("pub message failed :%v", err.Error())
+			}
+
+		}
 		Pln("publisher.UserPub resp: %+v", pubAck.Sequence())
 		time.Sleep(Period)
 	}
