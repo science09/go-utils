@@ -1,6 +1,7 @@
 package nats
 
 import (
+	"encoding/json"
 	. "github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/nats-io/nats.go"
 	"sync"
@@ -354,6 +355,33 @@ func (client *eventBusClient) RemoveQueue(queue string) error {
 	}
 	err = js.DeleteStream(queue)
 	return translateWithAedsError(err)
+}
+func (client *eventBusClient) GetQueueInfo(queue string) (string, error) {
+	js, err := client.conn.JetStream()
+	if err != nil {
+		return "", err
+	}
+	info, err := js.StreamInfo(queue)
+	if err != nil {
+		return "", err
+	}
+	bInfo, err := json.Marshal(info)
+	if err != nil {
+		return "", err
+	}
+	return string(bInfo), nil
+}
+
+func (client *eventBusClient) DeleteQueueMsg(queue string, seq uint64) error {
+	js, err := client.conn.JetStream()
+	if err != nil {
+		return err
+	}
+	err = js.DeleteMsg(queue, seq)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func Open(options *Options) (EventBusClient, error) {

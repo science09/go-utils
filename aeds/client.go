@@ -43,6 +43,10 @@ type EventBusClient interface {
 	DriverName() string
 	// RemoveQueue remove queue and all its associate consumers
 	RemoveQueue(queue string) error
+	// GetQueueInfo return  stream info ,if MQ driver name is nats,the return value cant Unmarshal to *nats.StreamInfo
+	GetQueueInfo(queue string) (string, error)
+	//DeleteQueueMsg delete one message in queue
+	DeleteQueueMsg(queue string, seq uint64) error
 }
 
 // Publisher a virtual channel can publish any message within
