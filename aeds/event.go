@@ -68,6 +68,8 @@ type Event struct {
 	AEDSEventBusName string
 	AEDSClusterId    string
 	AEDSOrganization string
+	// header info ,like "key1=value0,value1;key2=velue2"
+	AEDSEventMeta string
 }
 
 func NewEvent() *Event {

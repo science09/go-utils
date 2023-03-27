@@ -26,6 +26,7 @@ const (
 	EventClusterId       = "CID"
 	EventOrg             = "ORG"
 	EventNeedReply       = "resp"
+	EventScope           = "scope"
 )
 
 var (
@@ -310,6 +311,7 @@ func convertEvent2Msg(event *Event) *message {
 		EventName:            []string{event.AEDSEventBusName},
 		EventClusterId:       []string{event.AEDSClusterId},
 		EventOrg:             []string{event.AEDSOrganization},
+		EventScope:           []string{event.AEDSEventMeta},
 	}
 	return &message{natsMsg: natsMsg}
 }
@@ -333,6 +335,7 @@ func convertMsg2Event(msg *message) *Event {
 		AEDSEventBusName: msg.natsMsg.Header.Get(EventName),
 		AEDSClusterId:    msg.natsMsg.Header.Get(EventClusterId),
 		AEDSOrganization: msg.natsMsg.Header.Get(EventOrg),
+		AEDSEventMeta:    msg.natsMsg.Header.Get(EventScope),
 	}
 }
 func convertHandler2NatsHandler(options *SubscriberOptions, log Logger) func(msg *nats.Msg) {
@@ -564,7 +567,7 @@ func jetStreamConfigGenerator(queue *RetentionPolicy) *nats.StreamConfig {
 
 func subOptsGenerator(opts *SubscriberOptions, isPullMode bool) []nats.SubOpt {
 	natsOpts := make([]nats.SubOpt, 0)
-	if !isPullMode {
+	if !isPullMode && opts.ConsumerName != "" {
 		natsOpts = append(natsOpts, nats.Durable(opts.ConsumerName))
 	}
 	natsOpts = append(natsOpts, nats.ManualAck())
