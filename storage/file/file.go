@@ -472,6 +472,10 @@ func (s *MethodBackendFile) ListDirFilesAll(dstDir string) ([]string, error) {
 	return comm.FilePathWalkDir(dstDirPath, false)
 }
 
+func (s *MethodBackendFile) GenerateFileUrl(dst string) (string, error) {
+	return "", nil
+}
+
 func (s *MethodBackendFile) ListDirItems(dstDir string) ([]string, error) {
 	if !s.isValidSchema(dstDir) {
 		return nil, comm.ErrTypeInvalidSchema

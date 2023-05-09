@@ -163,4 +163,9 @@ type Method interface {
 	 * @Param dstDir 查询目录，必须是带schema格式
 	 */
 	ListDirItemsFileInfo(dstDir string) ([]comm.FileInfo, error)
+	/*
+	 * @Desc 生成url返回
+	 * @Param dst 目标文件路径，必须是带schema格式
+	 */
+	GenerateFileUrl(dst string) (string, error)
 }
