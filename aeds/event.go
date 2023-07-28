@@ -181,7 +181,7 @@ func (evt *Event) AddHeaderMeta(key string, values []string) *Event {
 	if evt.AEDSEventMeta == "" {
 		evt.AEDSEventMeta = fmt.Sprintf("%s=%s", key, strings.Join(values, ","))
 	} else {
-		evt.AEDSEventMeta = fmt.Sprintf(";%s=%s", key, strings.Join(values, ","))
+		evt.AEDSEventMeta += fmt.Sprintf(";%s=%s", key, strings.Join(values, ","))
 	}
 	return evt
 }
