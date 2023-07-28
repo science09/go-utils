@@ -40,16 +40,17 @@ const (
 )
 
 const (
-	// AEDS_QUEUE_POLICY_CREATE create a queue, if existed, do not check whether config is same or not
-	AEDS_QUEUE_POLICY_CREATE AEDS_QUEUE_POLICY = iota
+	//@mark: change uncheck mode to be the default zero value
 	// AEDS_QUEUE_POLICY_UNCHECK do not check whether queue is existed or not
-	AEDS_QUEUE_POLICY_UNCHECK
+	AEDS_QUEUE_POLICY_UNCHECK AEDS_QUEUE_POLICY = 0
+	// AEDS_QUEUE_POLICY_CREATE create a queue, if existed, do not check whether config is same or not
+	AEDS_QUEUE_POLICY_CREATE AEDS_QUEUE_POLICY = 1
 	// AEDS_QUEUE_POLICY_OPEN queue mast be existed, will not create queue
-	AEDS_QUEUE_POLICY_OPEN
+	AEDS_QUEUE_POLICY_OPEN AEDS_QUEUE_POLICY = 2
 	// AEDS_QUEUE_POLICY_REPLACE create a queue, if existed, force update queue config to current retention policy config
-	AEDS_QUEUE_POLICY_REPLACE
+	AEDS_QUEUE_POLICY_REPLACE AEDS_QUEUE_POLICY = 3
 	// AEDS_QUEUE_POLICY_NEW create a queue that must not be existed
-	AEDS_QUEUE_POLICY_NEW
+	AEDS_QUEUE_POLICY_NEW AEDS_QUEUE_POLICY = 4
 )
 
 const (
