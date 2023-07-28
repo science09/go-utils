@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -173,6 +175,14 @@ func (evt *Event) SetCustomData(data []byte, schema string, contenttype AEDS_EVE
 	evt.Data = data
 	evt.DataContentType = contenttype
 	evt.DataSchema = schema
+	return evt
+}
+func (evt *Event) AddHeaderMeta(key string, values []string) *Event {
+	if evt.AEDSEventMeta == "" {
+		evt.AEDSEventMeta = fmt.Sprintf("%s=%s", key, strings.Join(values, ","))
+	} else {
+		evt.AEDSEventMeta = fmt.Sprintf(";%s=%s", key, strings.Join(values, ","))
+	}
 	return evt
 }
 
