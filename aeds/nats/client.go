@@ -96,7 +96,7 @@ func (client *eventBusClient) CreateSubscriber(handler EventHandler, options *Su
 		return &baseSub, err
 	}
 
-	if options.Queue.QueueName == _EMPTY_ {
+	if options.Queue.QueueName == _EMPTY_ && options.Queue.QueuePolicy != AEDS_QUEUE_POLICY_UNCHECK {
 		return nil, ErrInvalidQueueName
 	}
 
@@ -314,7 +314,7 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 		return &chSub, err
 	}
 
-	if options.Queue.QueueName == _EMPTY_ {
+	if options.Queue.QueueName == _EMPTY_ && options.Queue.QueuePolicy != AEDS_QUEUE_POLICY_UNCHECK {
 		return nil, ErrInvalidQueueName
 	}
 
