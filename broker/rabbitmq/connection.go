@@ -139,9 +139,13 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 		// block until closed
 		select {
 		case <-notifyClose:
-		case <-channelClose:
 			// block all resubscribe attempt - they are useless because there is no connection to rabbitmq
 			// create channel 'waitConnection' (at this point channel is nil or closed, create it without unnecessary checks)
+			r.Lock()
+			r.connected = false
+			r.waitConnection = make(chan struct{})
+			r.Unlock()
+		case <-channelClose:
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
