@@ -77,15 +77,28 @@ func CopyFile(src, dst string) error {
 		logging.Error(err).Str("dst", dst).Send()
 		return err
 	}
-	defer destination.Close()
+	defer func() {
+		destination.Close()
+		if err != nil {
+
+		}
+		sf, err1 := os.Stat(src)
+		if err1 == nil { //给原文件相同的权限
+			os.Chmod(dst, sf.Mode())
+		} else {
+			logging.Error(err1).Send()
+		}
+
+	}()
 
 	if err != nil {
 		panic(err)
 	}
 
 	buf := make([]byte, BUFFERSIZE)
+	var n int
 	for {
-		n, err := source.Read(buf)
+		n, err = source.Read(buf)
 		if err != nil && err != io.EOF {
 			logging.Error(err).Send()
 			return err
@@ -94,12 +107,12 @@ func CopyFile(src, dst string) error {
 			break
 		}
 
-		if _, err := destination.Write(buf[:n]); err != nil {
+		if _, err = destination.Write(buf[:n]); err != nil {
 			logging.Error(err).Send()
 			return err
 		}
 	}
-	logging.Debug().Str("src",src).Str("dst",dst).Msg("copy file success")
+	logging.Debug().Str("src", src).Str("dst", dst).Msg("copy file success")
 	return err
 }
 
