@@ -3,17 +3,26 @@ package utils
 import (
 	"fmt"
 	"github.com/apulisai/sdk/go-utils/logging"
+	"github.com/dustin/go-humanize"
 	"io/ioutil"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type FileObject struct {
-	Subpath string        `json:"subpath"` //文件的相对路径  包含文件名
-	Name    string        `json:"name"`    //文件名
-	IsDir   bool          `json:"isDir"`   //是否文件夹
-	Child   []*FileObject `json:"child"`   //子文件 或 文件夹
-	Size    int64         `json:"size"`
+	Subpath    string        `json:"subpath"` //文件的相对路径  包含文件名
+	Name       string        `json:"name"`    //文件名
+	IsDir      bool          `json:"isDir"`   //是否文件夹
+	Child      []*FileObject `json:"child"`   //子文件 或 文件夹
+	Size       int64         `json:"size"`
+	HumanSize  string        `json:"humanSize"` //人类友好的单位
+	Extension  string        `json:"extension"`
+	ModTime    time.Time     `json:"modified"`
+	Mode       os.FileMode   `json:"mode"`
+	UpdateTime int64         `json:"updateTime"`
+	IsSymlink  bool          `json:"isSymlink"`
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
@@ -46,6 +55,12 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		child.Subpath = subpath
 		child.Name = file.Name()
 		child.Size = file.Size()
+		child.HumanSize = humanize.Bytes(uint64(child.Size))
+		child.ModTime = file.ModTime()
+		child.Mode = file.Mode()
+		child.UpdateTime = child.ModTime.UnixMilli()
+		child.Extension = filepath.Ext(name)
+		child.IsSymlink = IsSymlink(file.Mode())
 		if file.IsDir() {
 			child.IsDir = true
 			err = child.ReadChild(sourceRootPath)
@@ -59,8 +74,8 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 	return nil
 }
 
-//如果没有child 并且是文件夹,则直接copy整个文件夹
-//如果有child,则遍历子文件
+// 如果没有child 并且是文件夹,则直接copy整个文件夹
+// 如果有child,则遍历子文件
 func (receiver *FileObject) CopySelf(sourceRootPath string, targetRootPath string) error {
 	sourcePath := receiver.SourceFullPath(sourceRootPath)
 	targertPath := receiver.TargetFullPath(targetRootPath)
