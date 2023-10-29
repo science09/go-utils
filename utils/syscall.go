@@ -112,7 +112,6 @@ func CopyFile(src, dst string) error {
 			return err
 		}
 	}
-	logging.Debug().Str("src", src).Str("dst", dst).Msg("copy file success")
 	return err
 }
 
