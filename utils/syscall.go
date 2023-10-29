@@ -91,10 +91,6 @@ func CopyFile(src, dst string) error {
 
 	}()
 
-	if err != nil {
-		panic(err)
-	}
-
 	buf := make([]byte, BUFFERSIZE)
 	var n int
 	for {
