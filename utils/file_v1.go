@@ -82,7 +82,7 @@ func (r *ResourceFile) Fill() error {
 	if !fi.IsDir() { //如果是文件，则结束了
 		r.Extension = filepath.Ext(fi.Name())
 		r.Size = fi.Size()
-		r.HumanSize = humanize.Bytes(uint64(fi.Size()))
+		r.HumanSize = humanize.IBytes(uint64(fi.Size()))
 		return nil
 	}
 
