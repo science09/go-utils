@@ -99,7 +99,7 @@ func (r *ResourceFile) Fill() error {
 			r.Items = append(r.Items, s)
 			r.Size = r.Size + s.Size
 		}
-		r.HumanSize = humanize.Bytes(uint64(r.Size))
+		r.HumanSize = humanize.IBytes(uint64(r.Size))
 	} else {
 		return err
 	}
