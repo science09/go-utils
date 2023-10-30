@@ -79,22 +79,18 @@ func CopyFile(src, dst string) error {
 	}
 	defer func() {
 		destination.Close()
-		if err != nil {
-
-		}
 		sf, err1 := os.Stat(src)
 		if err1 == nil { //给原文件相同的权限
 			os.Chmod(dst, sf.Mode())
 		} else {
 			logging.Error(err1).Send()
 		}
-
 	}()
 
 	buf := make([]byte, BUFFERSIZE)
-	var n int
+
 	for {
-		n, err = source.Read(buf)
+		n, err := source.Read(buf)
 		if err != nil && err != io.EOF {
 			logging.Error(err).Send()
 			return err
