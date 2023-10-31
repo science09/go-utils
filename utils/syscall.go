@@ -79,12 +79,6 @@ func CopyFile(src, dst string) error {
 	}
 	defer func() {
 		destination.Close()
-		sf, err1 := os.Stat(src)
-		if err1 == nil { //给原文件相同的权限
-			os.Chmod(dst, sf.Mode())
-		} else {
-			logging.Error(err1).Send()
-		}
 	}()
 
 	buf := make([]byte, BUFFERSIZE)
@@ -104,7 +98,13 @@ func CopyFile(src, dst string) error {
 			return err
 		}
 	}
-	return err
+	sf, err := os.Stat(src)
+	if err == nil { //给原文件相同的权限
+		os.Chmod(dst, sf.Mode())
+	} else {
+		logging.Error(err).Send()
+	}
+	return nil
 }
 
 func BoolToInt(b bool) int8 {
