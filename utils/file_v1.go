@@ -82,7 +82,7 @@ func (r *ResourceFile) Fill() error {
 	if !fi.IsDir() { //如果是文件，则结束了
 		r.Extension = filepath.Ext(fi.Name())
 		r.Size = fi.Size()
-		r.HumanSize = humanize.IBytes(uint64(fi.Size()))
+		r.HumanSize = humanSize(fi.Size())
 		return nil
 	}
 
@@ -99,7 +99,7 @@ func (r *ResourceFile) Fill() error {
 			r.Items = append(r.Items, s)
 			r.Size = r.Size + s.Size
 		}
-		r.HumanSize = humanize.IBytes(uint64(r.Size))
+		r.HumanSize = humanSize(r.Size)
 	} else {
 		return err
 	}
@@ -108,4 +108,19 @@ func (r *ResourceFile) Fill() error {
 }
 func IsSymlink(mode os.FileMode) bool {
 	return mode&os.ModeSymlink != 0
+}
+func (r *ResourceFile) Resize() {
+	if r.IsDir {
+		var s int64
+		for _, item := range r.Items {
+			item.Resize()
+			s = s + item.Size
+		}
+		r.Size = s
+	}
+	r.HumanSize = humanSize(r.Size)
+}
+
+func humanSize(s int64) string {
+	return humanize.IBytes(uint64(s))
 }
