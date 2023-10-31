@@ -122,5 +122,9 @@ func (r *ResourceFile) Resize() {
 }
 
 func humanSize(s int64) string {
-	return humanize.IBytes(uint64(s))
+	//units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"}
+	size := humanize.IBytes(uint64(s))
+	return strings.ReplaceAll(size, "i", "")
+	//ss := strings.Split(size)
+
 }
