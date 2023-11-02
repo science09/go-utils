@@ -3,7 +3,6 @@ package utils
 import (
 	"fmt"
 	"github.com/apulisai/sdk/go-utils/logging"
-	"github.com/dustin/go-humanize"
 	"io/ioutil"
 	"os"
 	"path/filepath"
@@ -54,8 +53,6 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		subpath := filepath.Join(receiver.Subpath, name)
 		child.Subpath = subpath
 		child.Name = file.Name()
-		child.Size = file.Size()
-		child.HumanSize = humanize.Bytes(uint64(child.Size))
 		child.ModTime = file.ModTime()
 		child.Mode = file.Mode()
 		child.UpdateTime = child.ModTime.UnixMilli()
@@ -67,11 +64,27 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 			if err != nil {
 				return err
 			}
+		} else {
+			child.Size = file.Size()
+			child.HumanSize = humanSize(file.Size())
 		}
+		receiver.Size = receiver.Size + child.Size
 		children = append(children, child)
 	}
+	receiver.HumanSize = humanSize(receiver.Size)
 	receiver.Child = children
 	return nil
+}
+func (receiver *FileObject) Resize() {
+	if receiver.IsDir {
+		var s int64
+		for _, item := range receiver.Child {
+			item.Resize()
+			s = s + item.Size
+		}
+		receiver.Size = s
+	}
+	receiver.HumanSize = humanSize(receiver.Size)
 }
 
 // 如果没有child 并且是文件夹,则直接copy整个文件夹
