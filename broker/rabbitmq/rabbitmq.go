@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"github.com/apulisai/sdk/go-utils/broker"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"sync"
 	"time"
 
@@ -98,19 +99,20 @@ func (s *subscriber) resubscribe() {
 			return
 		}
 
-		select {
-		//check shutdown case
-		case <-s.r.conn.close:
-			//yep, its shutdown case
-			return
-			//wait until we reconect to rabbit
-		case <-s.r.conn.waitConnection:
-		}
+		//select {
+		////check shutdown case
+		//case <-s.r.conn.close:
+		//	//yep, its shutdown case
+		//	return
+		//	//wait until we reconect to rabbit
+		//case <-s.r.conn.waitConnection:
+		//}
 
 		// it may crash (panic) in case of Consume without connection, so recheck it
 		s.r.mtx.Lock()
 		if !s.r.conn.connected {
 			s.r.mtx.Unlock()
+			time.Sleep(1 * time.Second) //每隔1秒检测一次
 			continue
 		}
 
@@ -138,11 +140,26 @@ func (s *subscriber) resubscribe() {
 			reSubscribeDelay *= expFactor
 			continue
 		}
-		for d := range sub {
-			s.r.wg.Add(1)
-			s.fn(d)
-			s.r.wg.Done()
-		}
+		go func() {
+			for {
+				select {
+				case d := <-sub:
+					s.r.wg.Add(1)
+					s.fn(d)
+					s.r.wg.Done()
+				case <-s.r.conn.notifyClose:
+					logging.Debug().Msg("notifyClose finish consum")
+					return
+				}
+			}
+		}()
+		<-s.r.conn.notifyClose
+		logging.Debug().Msg("notifyClose go re sub")
+		//for d := range sub {
+		//	s.r.wg.Add(1)
+		//	s.fn(d)
+		//	s.r.wg.Done()
+		//}
 	}
 }
 
