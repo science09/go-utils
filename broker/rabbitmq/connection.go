@@ -224,9 +224,12 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 	}
 
 	if r.exchange.Durable {
-		r.Channel.DeclareDurableExchange(r.exchange.Name, r.exchange.Kind)
+		err = r.Channel.DeclareDurableExchange(r.exchange.Name, r.exchange.Kind)
 	} else {
-		r.Channel.DeclareExchange(r.exchange.Name, r.exchange.Kind)
+		err = r.Channel.DeclareExchange(r.exchange.Name, r.exchange.Kind)
+	}
+	if err != nil {
+		return err
 	}
 	r.ExchangeChannel, err = newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
 
