@@ -58,6 +58,7 @@ type rabbitMQConn struct {
 	sync.Mutex
 	connected      bool
 	notifyClose    chan struct{}
+	reSub          chan struct{}
 	close          chan bool
 	waitConnection chan struct{}
 }
@@ -87,6 +88,7 @@ func newRabbitMQConn(ex Exchange, urls []string, prefetchCount int, prefetchGlob
 		prefetchCount:  prefetchCount,
 		prefetchGlobal: prefetchGlobal,
 		notifyClose:    make(chan struct{}),
+		reSub:          make(chan struct{}),
 		close:          make(chan bool),
 		waitConnection: make(chan struct{}),
 	}
@@ -147,12 +149,14 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			r.connected = false
 			r.waitConnection = make(chan struct{})
 			r.notifyClose <- struct{}{}
+			r.reSub <- struct{}{}
 			r.Unlock()
 		case <-channelClose:
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
 			r.notifyClose <- struct{}{}
+			r.reSub <- struct{}{}
 			r.Unlock()
 		case <-r.close:
 			return
