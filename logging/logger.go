@@ -45,23 +45,23 @@ func SetFilePrefixSkip(val int) {
 }
 
 func Debug() *zerolog.Event {
-	return logger.Debug().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
+	return logger.Debug().Stack().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Info() *zerolog.Event {
-	return logger.Info().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
+	return logger.Info().Stack().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Warn() *zerolog.Event {
-	return logger.Warn().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
+	return logger.Warn().Stack().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Error(err error) *zerolog.Event {
-	return logger.Err(err).Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
+	return logger.Err(err).Stack().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
 func Fatal() *zerolog.Event {
-	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
+	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Stack().Str("caller", caller(filePrefixSkip))
 }
 
 // 后续接入了链路追踪，可以从ctx里面取出来

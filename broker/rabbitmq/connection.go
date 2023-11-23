@@ -11,6 +11,7 @@ package rabbitmq
 
 import (
 	"crypto/tls"
+	"github.com/apulisai/sdk/go-utils/logging"
 	"regexp"
 	"strings"
 	"sync"
@@ -55,9 +56,9 @@ type rabbitMQConn struct {
 	prefetchGlobal  bool
 
 	sync.Mutex
-	connected bool
-	close     chan bool
-
+	connected      bool
+	notifyClose    chan struct{}
+	close          chan bool
 	waitConnection chan struct{}
 }
 
@@ -85,6 +86,7 @@ func newRabbitMQConn(ex Exchange, urls []string, prefetchCount int, prefetchGlob
 		url:            url,
 		prefetchCount:  prefetchCount,
 		prefetchGlobal: prefetchGlobal,
+		notifyClose:    make(chan struct{}),
 		close:          make(chan bool),
 		waitConnection: make(chan struct{}),
 	}
@@ -144,11 +146,13 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
+			r.notifyClose <- struct{}{}
 			r.Unlock()
 		case <-channelClose:
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
+			r.notifyClose <- struct{}{}
 			r.Unlock()
 		case <-r.close:
 			return
@@ -234,6 +238,7 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 }
 
 func (r *rabbitMQConn) Consume(queue, key string, headers amqp.Table, qArgs amqp.Table, autoAck, durableQueue bool) (*rabbitMQChannel, <-chan amqp.Delivery, error) {
+	logging.Debug().Msg("create consume")
 	consumerChannel, err := newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
 	if err != nil {
 		return nil, nil, err
