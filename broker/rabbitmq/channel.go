@@ -12,6 +12,7 @@ package rabbitmq
 import (
 	"errors"
 	"fmt"
+	"github.com/apulisai/sdk/go-utils/logging"
 
 	"github.com/google/uuid"
 	"github.com/streadway/amqp"
@@ -25,6 +26,7 @@ type rabbitMQChannel struct {
 }
 
 func newRabbitChannel(conn *amqp.Connection, prefetchCount int, prefetchGlobal bool) (*rabbitMQChannel, error) {
+	logging.Debug().Msg("newRabbitChannel")
 	id, err := uuid.NewRandom()
 	if err != nil {
 		return nil, err
