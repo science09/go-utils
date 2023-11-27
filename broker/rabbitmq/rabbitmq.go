@@ -178,6 +178,7 @@ func (r *rbroker) Publish(topic string, msg *broker.Message, opts ...broker.Publ
 			logging.Error(err).Msg("reconnect failed")
 			return err
 		}
+		logging.Debug().Msg("reconnect channel successfully")
 	}
 
 	m := amqp.Publishing{
