@@ -166,6 +166,20 @@ func (s *subscriber) resubscribe() {
 }
 
 func (r *rbroker) Publish(topic string, msg *broker.Message, opts ...broker.PublishOption) error {
+	if r.IsClosed() {
+		logging.Debug().Msg("channel is closed, now try to reconnect")
+		err := r.Disconnect()
+		if err != nil {
+			logging.Error(err).Msg("disconnect failed")
+		}
+
+		err = r.Connect()
+		if err != nil {
+			logging.Error(err).Msg("reconnect failed")
+			return err
+		}
+	}
+
 	m := amqp.Publishing{
 		Body:    msg.Body,
 		Headers: amqp.Table{},
