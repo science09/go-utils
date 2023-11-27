@@ -277,6 +277,10 @@ func (r *rbroker) String() string {
 	return "rabbitmq"
 }
 
+func (r *rbroker) IsClosed() bool {
+	return r.conn.Channel.connection.IsClosed() && r.conn.ExchangeChannel.connection.IsClosed()
+}
+
 func (r *rbroker) Address() string {
 	if len(r.addrs) > 0 {
 		return r.addrs[0]
