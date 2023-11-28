@@ -239,6 +239,20 @@ func (k *kBroker) String() string {
 	return "kafka"
 }
 
+func (k *kBroker) IsClosed() bool {
+	if k.c.Closed() == true {
+		return true
+	}
+
+	for _, c := range k.sc {
+		if c.Closed() == true {
+			return true
+		}
+	}
+
+	return false
+}
+
 func NewBroker(opts ...broker.Option) broker.Broker {
 	options := broker.Options{
 		// default to json codec
