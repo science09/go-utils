@@ -143,12 +143,17 @@ func (s *subscriber) resubscribe() {
 		go func() {
 			for {
 				select {
-				case d := <-sub:
-					s.r.wg.Add(1)
-					s.fn(d)
-					s.r.wg.Done()
-				case <-s.r.conn.notifyClose:
-					logging.Debug().Msg("notifyClose finish consum")
+				case d, ok := <-sub:
+					if ok {
+						s.r.wg.Add(1)
+						s.fn(d)
+						s.r.wg.Done()
+					} else {
+						logging.Warn().Interface("channel.ok", ok).Send()
+						return
+					}
+				case _, ok := <-s.r.conn.notifyClose:
+					logging.Debug().Interface("channel.ok", ok).Msg("notifyClose finish consum")
 					return
 				}
 			}
@@ -166,20 +171,20 @@ func (s *subscriber) resubscribe() {
 }
 
 func (r *rbroker) Publish(topic string, msg *broker.Message, opts ...broker.PublishOption) error {
-	if r.IsClosed() {
-		logging.Debug().Msg("channel is closed, now try to reconnect")
-		err := r.Disconnect()
-		if err != nil {
-			logging.Error(err).Msg("disconnect failed")
-		}
-
-		err = r.Connect()
-		if err != nil {
-			logging.Error(err).Msg("reconnect failed")
-			return err
-		}
-		logging.Debug().Msg("reconnect channel successfully")
-	}
+	//if r.IsClosed() {
+	//	logging.Debug().Msg("channel is closed, now try to reconnect")
+	//	err := r.Disconnect()
+	//	if err != nil {
+	//		logging.Error(err).Msg("disconnect failed")
+	//	}
+	//
+	//	err = r.Connect()
+	//	if err != nil {
+	//		logging.Error(err).Msg("reconnect failed")
+	//		return err
+	//	}
+	//	logging.Debug().Msg("reconnect channel successfully")
+	//}
 
 	m := amqp.Publishing{
 		Body:    msg.Body,
