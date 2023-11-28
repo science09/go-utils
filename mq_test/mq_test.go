@@ -40,16 +40,23 @@ func startMQConnector() error {
 		return err
 	}
 
-	//@mark: listen job monitor
-	topic := fmt.Sprintf("%v", "topic_2")
-	if _, err := mq_broker.Subscribe(topic,
-		MonitorJobStatus, broker.Queue("test2"), rabbitmq.DurableQueue(), broker.DisableAutoAck(), rabbitmq.AckOnSuccess()); err != nil {
+	if _, err := mq_broker.Subscribe("topic_3",
+		MonitorJobStatus, broker.Queue("queue3"), rabbitmq.DurableQueue(), broker.DisableAutoAck(), rabbitmq.AckOnSuccess()); err != nil {
+		return err
+	}
+
+	if _, err := mq_broker.Subscribe("topic_4",
+		MonitorJobStatus1, broker.Queue("queue4"), rabbitmq.DurableQueue(), broker.DisableAutoAck(), rabbitmq.AckOnSuccess()); err != nil {
 		return err
 	}
 
 	return nil
 }
 func MonitorJobStatus(event broker.Event) error {
+	logging.Debug().Interface("event", string(event.Message().Body)).Msg("get msg")
+	return nil
+}
+func MonitorJobStatus1(event broker.Event) error {
 	logging.Debug().Interface("event", string(event.Message().Body)).Msg("get msg")
 	return nil
 }

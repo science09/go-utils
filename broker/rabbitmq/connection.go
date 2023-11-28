@@ -133,13 +133,14 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			//at this point channel is created and unclosed - close it without any additional checks
 			close(r.waitConnection)
 		}
-
+		logging.Debug().Msg("reconnected")
 		connect = true
 		notifyClose := make(chan *amqp.Error)
 		channelClose := make(chan *amqp.Error)
 		r.Connection.NotifyClose(notifyClose)
 		r.Channel.channel.NotifyClose(channelClose)
-
+		r.notifyClose = make(chan struct{})
+		r.reSub = make(chan struct{})
 		// block until closed
 		select {
 		case <-notifyClose:
@@ -148,15 +149,15 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
-			r.notifyClose <- struct{}{}
-			r.reSub <- struct{}{}
+			close(r.notifyClose)
+			close(r.reSub)
 			r.Unlock()
 		case <-channelClose:
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
-			r.notifyClose <- struct{}{}
-			r.reSub <- struct{}{}
+			close(r.notifyClose)
+			close(r.reSub)
 			r.Unlock()
 		case <-r.close:
 			return
@@ -245,7 +246,7 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 }
 
 func (r *rabbitMQConn) Consume(queue, key string, headers amqp.Table, qArgs amqp.Table, autoAck, durableQueue bool) (*rabbitMQChannel, <-chan amqp.Delivery, error) {
-	logging.Debug().Msg("create consume")
+	logging.Debug().Str("queue", queue).Str("key", key).Msg("create consume")
 	consumerChannel, err := newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
 	if err != nil {
 		return nil, nil, err

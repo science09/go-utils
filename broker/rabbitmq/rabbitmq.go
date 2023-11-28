@@ -155,8 +155,8 @@ func (s *subscriber) resubscribe() {
 		}()
 		<-s.r.conn.reSub
 		logging.Debug().Msg("notifyClose go re sub")
-		ch = nil
-		sub = nil
+		//ch = nil
+		//sub = nil
 		//for d := range sub {
 		//	s.r.wg.Add(1)
 		//	s.fn(d)
