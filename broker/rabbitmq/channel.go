@@ -12,7 +12,6 @@ package rabbitmq
 import (
 	"errors"
 	"fmt"
-
 	"github.com/google/uuid"
 	"github.com/streadway/amqp"
 )

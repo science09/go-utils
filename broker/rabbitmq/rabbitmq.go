@@ -143,18 +143,25 @@ func (s *subscriber) resubscribe() {
 		go func() {
 			for {
 				select {
-				case d := <-sub:
-					s.r.wg.Add(1)
-					s.fn(d)
-					s.r.wg.Done()
-				case <-s.r.conn.notifyClose:
-					logging.Debug().Msg("notifyClose finish consum")
+				case d, ok := <-sub:
+					if ok {
+						s.r.wg.Add(1)
+						s.fn(d)
+						s.r.wg.Done()
+					} else {
+						logging.Warn().Interface("channel.ok", ok).Send()
+						return
+					}
+				case _, ok := <-s.r.conn.notifyClose:
+					logging.Debug().Interface("channel.ok", ok).Msg("notifyClose finish consum")
 					return
 				}
 			}
 		}()
-		<-s.r.conn.notifyClose
+		<-s.r.conn.reSub
 		logging.Debug().Msg("notifyClose go re sub")
+		//ch = nil
+		//sub = nil
 		//for d := range sub {
 		//	s.r.wg.Add(1)
 		//	s.fn(d)
@@ -275,6 +282,10 @@ func (r *rbroker) String() string {
 	return "rabbitmq"
 }
 
+func (r *rbroker) IsClosed() bool {
+	return r.conn.Channel.connection.IsClosed() && r.conn.ExchangeChannel.connection.IsClosed()
+}
+
 func (r *rbroker) Address() string {
 	if len(r.addrs) > 0 {
 		return r.addrs[0]
@@ -319,7 +330,6 @@ func NewBroker(opts ...broker.Option) broker.Broker {
 	options := broker.Options{
 		Context: context.Background(),
 	}
-
 	for _, o := range opts {
 		o(&options)
 	}

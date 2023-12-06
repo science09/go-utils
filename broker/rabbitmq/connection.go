@@ -58,6 +58,7 @@ type rabbitMQConn struct {
 	sync.Mutex
 	connected      bool
 	notifyClose    chan struct{}
+	reSub          chan struct{}
 	close          chan bool
 	waitConnection chan struct{}
 }
@@ -87,6 +88,7 @@ func newRabbitMQConn(ex Exchange, urls []string, prefetchCount int, prefetchGlob
 		prefetchCount:  prefetchCount,
 		prefetchGlobal: prefetchGlobal,
 		notifyClose:    make(chan struct{}),
+		reSub:          make(chan struct{}),
 		close:          make(chan bool),
 		waitConnection: make(chan struct{}),
 	}
@@ -131,13 +133,14 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			//at this point channel is created and unclosed - close it without any additional checks
 			close(r.waitConnection)
 		}
-
+		logging.Debug().Msg("reconnected")
 		connect = true
 		notifyClose := make(chan *amqp.Error)
 		channelClose := make(chan *amqp.Error)
 		r.Connection.NotifyClose(notifyClose)
 		r.Channel.channel.NotifyClose(channelClose)
-
+		r.notifyClose = make(chan struct{})
+		r.reSub = make(chan struct{})
 		// block until closed
 		select {
 		case <-notifyClose:
@@ -146,13 +149,15 @@ func (r *rabbitMQConn) reconnect(secure bool, config *amqp.Config) {
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
-			r.notifyClose <- struct{}{}
+			close(r.notifyClose)
+			close(r.reSub)
 			r.Unlock()
 		case <-channelClose:
 			r.Lock()
 			r.connected = false
 			r.waitConnection = make(chan struct{})
-			r.notifyClose <- struct{}{}
+			close(r.notifyClose)
+			close(r.reSub)
 			r.Unlock()
 		case <-r.close:
 			return
@@ -228,9 +233,12 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 	}
 
 	if r.exchange.Durable {
-		r.Channel.DeclareDurableExchange(r.exchange.Name, r.exchange.Kind)
+		err = r.Channel.DeclareDurableExchange(r.exchange.Name, r.exchange.Kind)
 	} else {
-		r.Channel.DeclareExchange(r.exchange.Name, r.exchange.Kind)
+		err = r.Channel.DeclareExchange(r.exchange.Name, r.exchange.Kind)
+	}
+	if err != nil {
+		return err
 	}
 	r.ExchangeChannel, err = newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
 
@@ -238,7 +246,7 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 }
 
 func (r *rabbitMQConn) Consume(queue, key string, headers amqp.Table, qArgs amqp.Table, autoAck, durableQueue bool) (*rabbitMQChannel, <-chan amqp.Delivery, error) {
-	logging.Debug().Msg("create consume")
+	logging.Debug().Str("queue", queue).Str("key", key).Msg("create consume")
 	consumerChannel, err := newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
 	if err != nil {
 		return nil, nil, err

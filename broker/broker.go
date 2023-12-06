@@ -19,6 +19,7 @@ type Broker interface {
 	Publish(topic string, m *Message, opts ...PublishOption) error
 	Subscribe(topic string, h Handler, opts ...SubscribeOption) (Subscriber, error)
 	String() string
+	IsClosed() bool
 }
 
 // Handler is used to process messages via a subscription of a topic.
