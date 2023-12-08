@@ -15,9 +15,9 @@ type eventBusClient struct {
 	log     Logger
 }
 
-func (client *eventBusClient) getJs() (nats.JetStreamContext, error) {
+func (client *eventBusClient) getJs(opts ...nats.JSOpt) (nats.JetStreamContext, error) {
 	if client.jsErr != nil {
-		client.js, client.jsErr = client.conn.JetStream()
+		client.js, client.jsErr = client.conn.JetStream(opts...)
 	}
 	return client.js, client.jsErr
 }
@@ -50,7 +50,7 @@ func (client *eventBusClient) CreatePublisher(options *PublisherOptions) (Publis
 		return &basePublisher, nil
 	}
 
-	js, err := client.getJs()
+	js, err := client.getJs(options.JsOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (client *eventBusClient) CreateSubscriber(handler EventHandler, options *Su
 		return nil, ErrInvalidQueueName
 	}
 
-	js, err := client.getJs()
+	js, err := client.getJs(options.JsOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (client *eventBusClient) CreatePullSubscriber(options *SubscriberOptions) (
 		},
 	}
 
-	js, err := client.getJs()
+	js, err := client.getJs(options.JsOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func (client *eventBusClient) CreatePullChanSubscriber(options *SubscriberOption
 		mu: sync.Mutex{},
 	}
 
-	js, err := client.getJs()
+	js, err := client.getJs(options.JsOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +318,7 @@ func (client *eventBusClient) CreateChanSubscriber(pendingMsgs int, options *Sub
 		return nil, ErrInvalidQueueName
 	}
 
-	js, err := client.getJs()
+	js, err := client.getJs(options.JsOpts...)
 	if err != nil {
 		return nil, err
 	}

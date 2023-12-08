@@ -2,6 +2,7 @@ package aeds
 
 import (
 	"errors"
+	"github.com/nats-io/nats.go"
 	"time"
 )
 
@@ -179,6 +180,8 @@ type SubscriberOptions struct {
 	Codec EventDataCodec
 	// Queue will configure queue or stream before actually subscription
 	Queue *RetentionPolicy
+	// JsOpts will be passed to nats.JetStream
+	JsOpts []nats.JSOpt
 }
 
 // PublisherOptions for event bus client publish
@@ -195,6 +198,8 @@ type PublisherOptions struct {
 	Codec EventDataCodec
 	// Queue will configure queue or stream before actually publish event
 	Queue *RetentionPolicy
+	// JsOpts will be passed to nats.JetStream
+	JsOpts []nats.JSOpt
 }
 
 type RetentionPolicy struct {
