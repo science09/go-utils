@@ -11,19 +11,22 @@ package rabbitmq
 
 import (
 	"crypto/tls"
-	"github.com/apulisai/sdk/go-utils/logging"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/apulisai/sdk/go-utils/logging"
 
 	"github.com/streadway/amqp"
 )
 
 var (
 	DefaultExchange = Exchange{
-		Name: "micro",
-		Kind: "topic",
+		Name:    "micro",
+		Kind:    "topic",
+		Durable: true,
 	}
 	DefaultRabbitURL      = "amqp://guest:guest@127.0.0.1:5672"
 	DefaultPrefetchCount  = 0
@@ -232,15 +235,20 @@ func (r *rabbitMQConn) tryConnect(secure bool, config *amqp.Config) error {
 		return err
 	}
 
+	fmt.Println("r.exchange.Durable==============", r.exchange.Durable)
 	if r.exchange.Durable {
+		fmt.Println("DeclareDurableExchange==============", r.exchange.Name)
 		err = r.Channel.DeclareDurableExchange(r.exchange.Name, r.exchange.Kind)
 	} else {
+		fmt.Println("DeclareExchange==============", r.exchange.Name)
 		err = r.Channel.DeclareExchange(r.exchange.Name, r.exchange.Kind)
 	}
 	if err != nil {
 		return err
 	}
+	fmt.Println("create1===================================")
 	r.ExchangeChannel, err = newRabbitChannel(r.Connection, r.prefetchCount, r.prefetchGlobal)
+	fmt.Println("create finish===================================")
 
 	return err
 }

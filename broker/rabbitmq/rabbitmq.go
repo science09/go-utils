@@ -12,10 +12,12 @@ package rabbitmq
 import (
 	"context"
 	"errors"
-	"github.com/apulisai/sdk/go-utils/broker"
-	"github.com/apulisai/sdk/go-utils/logging"
+	"fmt"
 	"sync"
 	"time"
+
+	"github.com/apulisai/sdk/go-utils/broker"
+	"github.com/apulisai/sdk/go-utils/logging"
 
 	"github.com/streadway/amqp"
 )
@@ -303,6 +305,7 @@ func (r *rbroker) Init(opts ...broker.Option) error {
 
 func (r *rbroker) Connect() error {
 	if r.conn == nil {
+		fmt.Println("start connect===================")
 		r.conn = newRabbitMQConn(r.getExchange(), r.opts.Addrs, r.getPrefetchCount(), r.getPrefetchGlobal())
 	}
 
@@ -344,14 +347,17 @@ func (r *rbroker) getExchange() Exchange {
 	ex := DefaultExchange
 
 	if e, ok := r.opts.Context.Value(exchangeKey{}).(string); ok {
+		fmt.Println("getExchange e================", e)
 		ex.Name = e
 	}
 
 	if d, ok := r.opts.Context.Value(durableExchange{}).(bool); ok {
+		fmt.Println("getExchange d================", d)
 		ex.Durable = d
 	}
 
 	if t, ok := r.opts.Context.Value(exchangeKind{}).(string); ok {
+		fmt.Println("getExchange t================", t)
 		ex.Kind = t
 	}
 
