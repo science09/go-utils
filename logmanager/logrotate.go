@@ -3,7 +3,6 @@ package logmanager
 import (
 	"bufio"
 	"fmt"
-	"github.com/apulisai/sdk/go-utils/aeds"
 	"github.com/apulisai/sdk/go-utils/logging"
 	logrotate "github.com/apulisai/sdk/go-utils/logrotate"
 	"io"
@@ -33,21 +32,8 @@ type Parameter struct {
 	MaxAge     int
 	Compress   bool
 
-	OrgName string
-
-	Nats Nats
-
 	NewLineCallback func()
 	FinCallback     func()
-}
-
-type Nats struct {
-	Auth    aeds.AEDS_AUTH_TYPE
-	User    string
-	Secret  string
-	Connect string
-	Driver  string
-	SslMode string
 }
 
 func Logrotate(param Parameter, reader io.Reader) {
