@@ -3,28 +3,16 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/apulisai/sdk/go-utils/aeds"
 	logrotate "github.com/apulisai/sdk/go-utils/logmanager"
 	"io"
 	"os"
 )
 
 type Cfg struct {
-	Param   logrotate.Parameter
-	OrgName string
-	Nats    Nats
+	Param logrotate.Parameter
 }
 
 type CfgModifier func(*Cfg) // TODO: opt?
-
-type Nats struct {
-	Auth    aeds.AEDS_AUTH_TYPE
-	User    string
-	Secret  string
-	Connect string
-	Driver  string
-	SslMode string
-}
 
 func parseFromFlags() (cfg Cfg) {
 
@@ -36,36 +24,13 @@ func parseFromFlags() (cfg Cfg) {
 	flag.IntVar(&cfg.Param.MaxAge, "maxAge", 365, "")
 	flag.BoolVar(&cfg.Param.Compress, "compress", false, "")
 
-	flag.StringVar(&cfg.OrgName, "orgName", "apulis", "")
-
-	flag.StringVar(&cfg.Nats.Connect, "connect", "nats://nats.kube-system:4222", "")
-	flag.StringVar((*string)(&cfg.Nats.Auth), "auth", "passwd", "")
-	flag.StringVar(&cfg.Nats.User, "user", "apulis", "")
-	flag.StringVar(&cfg.Nats.Secret, "secret", "j6Hm57TxpBAoLQXrnnbZ", "") // TODO
-	flag.StringVar(&cfg.Nats.Driver, "driver", "nats", "")
-	flag.StringVar(&cfg.Nats.SslMode, "sslMode", "false", "")
-
 	flag.Parse()
 	return
 }
 
 func parseFromEnv(cfg *Cfg) {
-	if len(cfg.OrgName) == 0 {
-		cfg.OrgName = os.Getenv("AILAB_ORG_NAME")
-	}
 	if len(cfg.Param.PodName) == 0 {
 		cfg.Param.PodName = os.Getenv("POD_NAME")
-	}
-
-	if len(cfg.Nats.Connect) == 0 {
-		cfg.Nats.Connect = os.Getenv("APULIS_NATS_CONNECT")
-	}
-	if len(cfg.Nats.Connect) > 0 {
-		cfg.Nats.Auth = aeds.AEDS_AUTH_TYPE(os.Getenv("APULIS_NATS_AUTH"))
-		cfg.Nats.User = os.Getenv("APULIS_NATS_USER")
-		cfg.Nats.Secret = os.Getenv("APULIS_NATS_SECRET")
-		cfg.Nats.Driver = os.Getenv("APULIS_NATS_DRIVER")
-		cfg.Nats.SslMode = os.Getenv("APULIS_NATS_SSLMODE")
 	}
 }
 
