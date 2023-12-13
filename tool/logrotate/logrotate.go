@@ -1,4 +1,4 @@
-package main
+package logrotate
 
 import (
 	"flag"
@@ -38,10 +38,6 @@ func fillInDefault(cfg *Cfg) {
 	if len(cfg.Param.PodName) == 0 {
 		cfg.Param.PodName = "unknown-pod"
 	}
-}
-
-func main() {
-	Main(nil)
 }
 
 func Main(cm CfgModifier) {

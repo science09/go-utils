@@ -1,4 +1,4 @@
-package main
+package logrotate
 
 import (
 	"github.com/sirupsen/logrus"
