@@ -32,6 +32,9 @@ func parseFromFlags() (cfg Cfg) {
 	flag.IntVar(&cfg.Param.MaxAge, "maxAge", 365, "")
 	flag.BoolVar(&cfg.Param.Compress, "compress", false, "")
 
+	flag.StringVar(&cfg.Param.PodName, "podName", "", "")
+	flag.StringVar(&cfg.Param.PodName, "podName", "", "")
+
 	flag.Parse()
 	return
 }
@@ -47,25 +50,28 @@ func fillInDefault(cfg *Cfg) {
 		cfg.Param.PodName = "unknown-pod"
 	}
 
-	if len(cfg.Log.Dir) == 0 {
-		cfg.Log.Dir = logrotate.DirLog
-	}
-	if len(cfg.Log.Filename) == 0 {
-		cfg.Log.Filename = logrotate.FilenameSelfLog
-	}
 }
 
 func Main(cm CfgModifier) {
+
 	param := parseFromFlags()
 	parseFromEnv(&param)
 	fillInDefault(&param)
 
 	initLog(param.Log)
+
 	furtherProcessCfg(&param, cm)
 	work(param, os.Stdin)
 }
 
 func initLog(logCfg LogCfg) {
+
+	if len(logCfg.Dir) == 0 {
+		logCfg.Dir = logrotate.DirLog
+	}
+	if len(logCfg.Filename) == 0 {
+		logCfg.Filename = logrotate.FilenameSelfLog
+	}
 
 	// 这是程序本身的日志配置
 	// TODO: 获取配置
