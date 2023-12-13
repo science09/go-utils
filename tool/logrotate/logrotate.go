@@ -10,6 +10,14 @@ import (
 
 type Cfg struct {
 	Param logrotate.Parameter
+
+	// log config for this tool
+	Log LogCfg
+}
+
+type LogCfg struct {
+	Dir      string
+	Filename string
 }
 
 type CfgModifier func(*Cfg) // TODO: opt?
@@ -38,6 +46,13 @@ func fillInDefault(cfg *Cfg) {
 	if len(cfg.Param.PodName) == 0 {
 		cfg.Param.PodName = "unknown-pod"
 	}
+
+	if len(cfg.Log.Dir) == 0 {
+		cfg.Log.Dir = logrotate.DirLog
+	}
+	if len(cfg.Log.Filename) == 0 {
+		cfg.Log.Filename = logrotate.FilenameSelfLog
+	}
 }
 
 func Main(cm CfgModifier) {
@@ -45,20 +60,20 @@ func Main(cm CfgModifier) {
 	parseFromEnv(&param)
 	fillInDefault(&param)
 
-	initLog()
+	initLog(param.Log)
 	furtherProcessCfg(&param, cm)
 	work(param, os.Stdin)
 }
 
-func initLog() {
+func initLog(logCfg LogCfg) {
 
 	// 这是程序本身的日志配置
 	// TODO: 获取配置
 	var warn error
 	logger, warn = initLogger(&LogConfig{
 		WriteFile:  true,
-		FileDir:    logrotate.DirLog, // TODO: 参数配置
-		FileName:   logrotate.FilenameSelfLog,
+		FileDir:    logCfg.Dir,
+		FileName:   logCfg.Filename,
 		Level:      0,
 		MaxSize:    100,
 		MaxAge:     365,
