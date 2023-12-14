@@ -9,7 +9,7 @@ import (
 type Offset struct {
 	PodName  string `csv:"podName"`
 	Filename string `csv:"filename"`
-	Fin      bool   `csv:"fin"`
+	Fin      bool   `csv:"fin"` // TODO: 待移除
 	LineNo   int    `csv:"lineNo"`
 	Offset   int    `csv:"offset"`
 }

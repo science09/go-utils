@@ -15,12 +15,27 @@ const (
 	OutputDir = "/home/AppData/_out_"
 	DirLog    = OutputDir + "/.logs"
 
-	FilenameIndex   = "index"
 	FilenameAppLog  = "app.log"
 	FilenameSelfLog = "log_rotate.log"
 
+	FilenameIndexSuffix = ".index"
+
 	EveryLineCountToUpdateIndex = 100
 )
+
+func GetIndexFilename(name string) string {
+	ext := path.Ext(name)
+	onlyName := name[:len(name)-len(ext)]
+	return onlyName + FilenameIndexSuffix
+}
+
+func TryGetPoFromIndex(name string) (string, bool) {
+	ext := path.Ext(name)
+	if ext == FilenameIndexSuffix {
+		return name[:len(name)-len(ext)], true
+	}
+	return "", false
+}
 
 type Parameter struct {
 	// 目标 app 日志的轮转
@@ -34,6 +49,12 @@ type Parameter struct {
 
 	NewLineCallback func()
 	FinCallback     func()
+}
+
+func getIndexFilename(podName string) string {
+	ext := path.Ext(podName)
+	onlyName := podName[:len(podName)-len(ext)]
+	return onlyName + ".index"
 }
 
 func Logrotate(param Parameter, reader io.Reader) {
@@ -52,7 +73,8 @@ func Logrotate(param Parameter, reader io.Reader) {
 		}
 	}()
 
-	warn := prepareIndex()
+	indexFilename := getIndexFilename(param.PodName)
+	warn := prepareIndex(indexFilename)
 	if warn != nil {
 		logging.Warn().Msgf("prepareIndex: %+v", warn)
 	}
@@ -61,7 +83,7 @@ func Logrotate(param Parameter, reader io.Reader) {
 	if warn != nil {
 		logging.Warn().Msgf("first writing error: %+v", warn)
 	}
-	UpdateIndex(param.PodName, rotater.GetFilepath(), false, 0, 0)
+	UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, 0, 0)
 
 	var lineCnt, offset int
 	inputs := bufio.NewScanner(reader)
@@ -79,31 +101,31 @@ func Logrotate(param Parameter, reader io.Reader) {
 		lineCnt++
 		offset += len(line) + 1
 		if rotated {
-			UpdateIndex(param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
+			UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
 			lineCnt = 0
 			offset = 0
 		} else if lineCnt%EveryLineCountToUpdateIndex == 0 {
-			UpdateIndex(param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
+			UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
 		}
 
 		if param.NewLineCallback != nil {
 			param.NewLineCallback()
 		}
 	}
-	UpdateIndex(param.PodName, rotater.GetFilepath(), true, lineCnt, offset)
+	UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), true, lineCnt, offset)
 	if param.FinCallback != nil {
 		param.FinCallback()
 	}
 	logging.Info().Msgf("logrotate completed")
 }
 
-func prepareIndex() (err error) {
+func prepareIndex(indexFilename string) (err error) {
 	err = os.MkdirAll(DirLog, os.ModePerm)
 	if err != nil {
 		return
 	}
 
-	p := path.Join(DirLog, FilenameIndex)
+	p := path.Join(DirLog, indexFilename)
 	err = InitHeaders(p)
 	if err != nil {
 		return
@@ -112,8 +134,8 @@ func prepareIndex() (err error) {
 	return
 }
 
-func UpdateIndex(podName string, filename string, fin bool, cnt int, offset int) {
-	p := path.Join(DirLog, FilenameIndex)
+func UpdateIndex(indexFilename, podName string, filename string, fin bool, cnt int, offset int) {
+	p := path.Join(DirLog, indexFilename)
 	warn := UpdateIndexE(p, podName, filename, fin, cnt, offset)
 	if warn != nil {
 		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, podName: %s, fin: %v, cnt: %d, offset: %d",
