@@ -18,24 +18,8 @@ const (
 	FilenameAppLog  = "app.log"
 	FilenameSelfLog = "log_rotate.log"
 
-	FilenameIndexSuffix = ".index"
-
 	EveryLineCountToUpdateIndex = 100
 )
-
-func GetIndexFilename(name string) string {
-	ext := path.Ext(name)
-	onlyName := name[:len(name)-len(ext)]
-	return onlyName + FilenameIndexSuffix
-}
-
-func TryGetPoFromIndex(name string) (string, bool) {
-	ext := path.Ext(name)
-	if ext == FilenameIndexSuffix {
-		return name[:len(name)-len(ext)], true
-	}
-	return "", false
-}
 
 type Parameter struct {
 	// 目标 app 日志的轮转
