@@ -42,7 +42,7 @@ type Manager struct {
 	m offsetMap
 }
 
-func NewManager(workDir string, indexFilename string) (m *Manager, err error) {
+func NewReader(workDir string, indexFilename string) (m *Manager, err error) {
 	m = &Manager{
 		WorkDir:       path.Clean(workDir),
 		IndexFilename: indexFilename,
