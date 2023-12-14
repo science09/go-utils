@@ -130,7 +130,7 @@ func UpdateIndex(indexFilename, filename string, fin bool, cnt int, offset int) 
 	p := path.Join(DirLog, indexFilename)
 	warn := UpdateIndexE(p, filename, fin, cnt, offset)
 	if warn != nil {
-		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, podName: %s, fin: %v, cnt: %d, offset: %d",
+		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, fin: %v, cnt: %d, offset: %d",
 			warn, filename, fin, cnt, offset)
 	}
 }

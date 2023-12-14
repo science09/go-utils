@@ -24,7 +24,6 @@ const (
 )
 
 type Offset struct {
-	PodName  string `csv:"podName"`
 	Filename string `csv:"filename"`
 	LineNo   int    `csv:"lineNo"`
 	Offset   int    `csv:"offset"`
@@ -38,7 +37,7 @@ type Manager struct {
 	WorkDir       string
 	IndexFilename string
 
-	// key 为 podName, value 为该 pod 的日志文件的 offsets
+	// key 为 fileName, value 为该日志文件的 offsets
 	m offsetMap
 }
 
@@ -69,16 +68,16 @@ func (self *Manager) init() (err error) {
 	m := make(offsetMap)
 	for _, o := range offsets {
 		o := *o
-		m[o.PodName] = append(m[o.PodName], &o) // 写入的内容已有顺序了
+		m[o.Filename] = append(m[o.Filename], &o) // 写入的内容已有顺序了
 	}
 
 	self.m = m
 	return
 }
 
-func (self *Manager) firstOffset(podName string, lineNo int) (firstOffset *Offset) {
+func (self *Manager) firstOffset(fileName string, lineNo int) (firstOffset *Offset) {
 	// note: 暂时没有优化性能的必要
-	for _, o := range self.m[podName] {
+	for _, o := range self.m[fileName] {
 		if o.LineNo <= lineNo {
 			firstOffset = o
 		} else {
@@ -88,28 +87,28 @@ func (self *Manager) firstOffset(podName string, lineNo int) (firstOffset *Offse
 	return
 }
 
-func (self *Manager) lastOffset(podName string) *Offset {
-	ofs := self.m[podName]
+func (self *Manager) lastOffset(fileName string) *Offset {
+	ofs := self.m[fileName]
 	if length := len(ofs); length > 0 {
 		return ofs[length-1]
 	}
 	return nil
 }
 
-func (self *Manager) ListPodNames() (res []string) {
+func (self *Manager) ListFileNames() (res []string) {
 	for p := range self.m {
 		res = append(res, p)
 	}
 	return
 }
 
-// GetLogs reads log file(s) of @podname for @lineCnt lines starting at @lineNo
+// GetLogs reads log file(s) of @fileName for @lineCnt lines starting at @lineNo
 // note: lineCnt 较大时的跨文件处理
-func (self *Manager) GetLogs(podName string, lineNo int, lineCnt int) (res []string, err error) {
+func (self *Manager) GetLogs(fileName string, lineNo int, lineCnt int) (res []string, err error) {
 
-	o := self.firstOffset(podName, lineNo)
+	o := self.firstOffset(fileName, lineNo)
 	if o == nil {
-		logging.Warn().Msgf("cannot find 1st offset for podName: %s, lineNo: %d, lineCnt: %d", podName, lineNo, lineCnt)
+		logging.Warn().Msgf("cannot find 1st offset for fileName: %s, lineNo: %d, lineCnt: %d", fileName, lineNo, lineCnt)
 		return
 	}
 
@@ -142,11 +141,11 @@ func (self *Manager) GetLogs(podName string, lineNo int, lineCnt int) (res []str
 
 // GuessTotalCnt tries to get the total line count. It could not guarantee a precise count due to the decoupled
 // log-writing nature.
-func (self *Manager) GuessTotalCnt(podName string) (int, error) {
+func (self *Manager) GuessTotalCnt(fileName string) (int, error) {
 
-	o := self.lastOffset(podName)
+	o := self.lastOffset(fileName)
 	if o == nil {
-		logging.Warn().Msgf("cannot find any offset for podName: %s", podName)
+		logging.Warn().Msgf("cannot find any offset for fileName: %s", fileName)
 		return 0, nil
 	}
 
@@ -163,7 +162,7 @@ func (self *Manager) nextFileOffset(cur *Offset) *Offset {
 	if cur == nil {
 		return nil
 	}
-	offsets := self.m[cur.PodName]
+	offsets := self.m[cur.Filename]
 
 	var curIdx int
 	for idx, o := range offsets {
@@ -173,16 +172,16 @@ func (self *Manager) nextFileOffset(cur *Offset) *Offset {
 		}
 	}
 	for idx := curIdx + 1; idx < len(offsets); idx++ {
-		if offsets[idx].PodName == cur.PodName && offsets[idx].Filename != cur.Filename {
+		if offsets[idx].Filename != cur.Filename {
 			return offsets[idx]
 		}
 	}
 	return nil
 }
 
-func (self *Manager) ListLogFilePaths(podName string) (res []string) {
+func (self *Manager) ListLogFilePaths(fileName string) (res []string) {
 	seen := make(map[string]struct{})
-	for _, o := range self.m[podName] {
+	for _, o := range self.m[fileName] {
 		if _, ok := seen[o.Filename]; ok {
 			continue
 		}
