@@ -67,7 +67,7 @@ func Logrotate(param Parameter, reader io.Reader) {
 	if warn != nil {
 		logging.Warn().Msgf("first writing error: %+v", warn)
 	}
-	UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, 0, 0)
+	UpdateIndex(indexFilename, rotater.GetFilepath(), false, 0, 0)
 
 	var lineCnt, offset int
 	inputs := bufio.NewScanner(reader)
@@ -85,18 +85,18 @@ func Logrotate(param Parameter, reader io.Reader) {
 		lineCnt++
 		offset += len(line) + 1
 		if rotated {
-			UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
+			UpdateIndex(indexFilename, rotater.GetFilepath(), false, lineCnt, offset)
 			lineCnt = 0
 			offset = 0
 		} else if lineCnt%EveryLineCountToUpdateIndex == 0 {
-			UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), false, lineCnt, offset)
+			UpdateIndex(indexFilename, rotater.GetFilepath(), false, lineCnt, offset)
 		}
 
 		if param.NewLineCallback != nil {
 			param.NewLineCallback()
 		}
 	}
-	UpdateIndex(indexFilename, param.PodName, rotater.GetFilepath(), true, lineCnt, offset)
+	UpdateIndex(indexFilename, rotater.GetFilepath(), true, lineCnt, offset)
 	if param.FinCallback != nil {
 		param.FinCallback()
 	}
@@ -118,21 +118,20 @@ func prepareIndex(indexFilename string) (err error) {
 	return
 }
 
-func UpdateIndex(indexFilename, podName string, filename string, fin bool, cnt int, offset int) {
+func UpdateIndex(indexFilename, filename string, fin bool, cnt int, offset int) {
 	p := path.Join(DirLog, indexFilename)
-	warn := UpdateIndexE(p, podName, filename, fin, cnt, offset)
+	warn := UpdateIndexE(p, filename, fin, cnt, offset)
 	if warn != nil {
 		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, podName: %s, fin: %v, cnt: %d, offset: %d",
-			warn, filename, podName, fin, cnt, offset)
+			warn, filename, fin, cnt, offset)
 	}
 }
 
-func UpdateIndexE(indexPath, podName string, logFilepath string, fin bool, cnt int, offset int) (err error) {
+func UpdateIndexE(indexPath, logFilepath string, fin bool, cnt int, offset int) (err error) {
 	filename := strings.TrimPrefix(logFilepath, DirLog)
 	filename = strings.TrimPrefix(filename, "/")
 	return AppendOffset(indexPath, Offsets{
 		{
-			PodName:  podName,
 			Filename: filename,
 			Fin:      fin,
 			LineNo:   cnt,
