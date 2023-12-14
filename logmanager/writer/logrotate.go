@@ -41,10 +41,18 @@ func getIndexFilename(podName string) string {
 	return onlyName + ".index"
 }
 
+func tryAddLogSuffix(name string) string {
+	suffix := ".log"
+	if strings.HasSuffix(name, suffix) {
+		return name
+	}
+	return name + suffix
+}
+
 func Logrotate(param Parameter, reader io.Reader) {
 
 	rotater := &logrotate.Logger{
-		Filename:   path.Join(param.Filedir, param.Filename),
+		Filename:   tryAddLogSuffix(path.Join(param.Filedir, param.PodName)),
 		MaxSize:    param.MaxSize,
 		MaxBackups: param.MaxBackups,
 		MaxAge:     param.MaxAge,
