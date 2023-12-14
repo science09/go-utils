@@ -79,7 +79,6 @@ func PeekLineCnt(path string, offset int, bound int) (cnt int, err error) {
 			return
 		} else if err == io.EOF {
 			err = nil
-			cnt++
 			return
 		}
 	}
