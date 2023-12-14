@@ -24,11 +24,10 @@ require (
 	github.com/pkg/errors v0.9.1
 	github.com/rcrowley/go-metrics v0.0.0-20201227073835-cf1acfcdf475 // indirect
 	github.com/rs/zerolog v1.22.0
-	github.com/sirupsen/logrus v1.9.3
 	github.com/streadway/amqp v1.0.0
-	golang.org/x/time v0.0.0-20211116232009-f0f3c7e86c11
+	github.com/stretchr/testify v1.7.0 // indirect
+	golang.org/x/sys v0.0.0-20220715151400-c0bba94af5f8 // indirect
 	google.golang.org/protobuf v1.23.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v2 v2.2.8
-	k8s.io/utils v0.0.0-20231127182322-b307cd553661
 )
