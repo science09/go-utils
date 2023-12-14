@@ -1,0 +1,141 @@
+package logs
+
+import (
+	"bufio"
+	"github.com/apulisai/sdk/go-utils/logging"
+	"github.com/pkg/errors"
+	"io"
+	"io/ioutil"
+	"os"
+)
+
+// ReadAll reads index file while guarding against partial read by discarding content after the sentinel byte
+func ReadAll(path string) (content []byte, err error) {
+
+	fin, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return
+		}
+		err = errors.Wrapf(err, "path: %s", path)
+		return
+	}
+	defer func() {
+		warn := fin.Close()
+		if warn != nil {
+			logging.Warn().Msgf("Close error: %+v, path: %s, ignoring it", warn, path)
+		}
+	}()
+
+	bytes, err := ioutil.ReadAll(fin)
+	if err != nil {
+		err = errors.Wrapf(err, "path: %s", path)
+		return
+	}
+
+	var endedAt int
+	for i := len(bytes) - 1; i >= 0; i-- {
+		if bytes[i] == sentinel {
+			endedAt = i
+			break
+		}
+	}
+	content = bytes[:endedAt]
+	return
+}
+
+func PeekLineCnt(path string, offset int, bound int) (cnt int, err error) {
+
+	fin, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return
+		}
+		err = errors.Wrapf(err, "path: %s", path)
+		return
+	}
+	defer func() {
+		warn := fin.Close()
+		if warn != nil {
+			logging.Warn().Msgf("Close error: %+v, path: %s, ignoring it", warn, path)
+		}
+	}()
+
+	newOffset, err := fin.Seek(int64(offset), 0)
+	if err != nil {
+		err = errors.Wrapf(err, "path: %s", path)
+		return
+	}
+	if newOffset != int64(offset) {
+		err = errors.Wrapf(err, "newOffset(%d) != inputOffset(%d), path: %s", newOffset, offset, path)
+		return
+	}
+
+	fd := bufio.NewReader(fin)
+	for cnt = 0; bound < 0 || cnt < bound; cnt++ {
+		_, err = fd.ReadString(sentinel)
+		if err != nil && err != io.EOF {
+			err = errors.Wrapf(err, "path: %s", path)
+			return
+		} else if err == io.EOF {
+			err = nil
+			cnt++
+			return
+		}
+	}
+	return
+}
+
+// ReadLines reads file at @filePath at @offset, at which offset should exist line @startedNo, and tries to return
+// @expectedCnt lines starting at @expectedNo.
+func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expectedCnt int) (res []string, err error) {
+
+	fin, err := os.Open(filePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return
+		}
+		err = errors.Wrapf(err, "filePath: %s", filePath)
+		return
+	}
+	defer func() {
+		warn := fin.Close()
+		if warn != nil {
+			logging.Warn().Msgf("Close error: %s, filename: %s", warn, fin.Name())
+		}
+	}()
+
+	newOffset, err := fin.Seek(int64(offset), 0)
+	if err != nil {
+		err = errors.Wrapf(err, "filePath: %s", filePath)
+		return
+	}
+	if newOffset != int64(offset) {
+		err = errors.Wrapf(err, "newOffset(%d) != inputOffset(%d), filePath: %s", newOffset, offset, filePath)
+		return
+	}
+
+	cntLineCnt := startedNo
+	fd := bufio.NewReader(fin)
+	for {
+		var log string
+		log, err = fd.ReadString(sentinel)
+		if err != nil && err != io.EOF {
+			err = errors.Wrapf(err, "filePath: %s", filePath)
+			return
+		} else if err == io.EOF {
+			err = nil
+			break
+		}
+
+		if cntLineCnt >= expectedNo {
+			res = append(res, log)
+			if len(res) >= expectedCnt {
+				return
+			}
+		}
+		cntLineCnt++
+	}
+
+	return
+}
