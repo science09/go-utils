@@ -37,8 +37,7 @@ type Manager struct {
 	WorkDir       string
 	IndexFilename string
 
-	// key 为 fileName, value 为该日志文件的 offsets
-	m offsetMap
+	m Offsets
 }
 
 func NewReader(workDir string, indexFilename string) (m *Manager, err error) {
@@ -65,19 +64,13 @@ func (self *Manager) init() (err error) {
 	}
 
 	//logging.Debug().Interface("offsets", offsets).Send()
-	m := make(offsetMap)
-	for _, o := range offsets {
-		o := *o
-		m[o.Filename] = append(m[o.Filename], &o) // 写入的内容已有顺序了
-	}
-
-	self.m = m
+	self.m = offsets
 	return
 }
 
-func (self *Manager) firstOffset(fileName string, lineNo int) (firstOffset *Offset) {
+func (self *Manager) firstOffset(lineNo int) (firstOffset *Offset) {
 	// note: 暂时没有优化性能的必要
-	for _, o := range self.m[fileName] {
+	for _, o := range self.m {
 		if o.LineNo <= lineNo {
 			firstOffset = o
 		} else {
@@ -87,8 +80,8 @@ func (self *Manager) firstOffset(fileName string, lineNo int) (firstOffset *Offs
 	return
 }
 
-func (self *Manager) lastOffset(fileName string) *Offset {
-	ofs := self.m[fileName]
+func (self *Manager) lastOffset() *Offset {
+	ofs := self.m
 	if length := len(ofs); length > 0 {
 		return ofs[length-1]
 	}
@@ -96,19 +89,32 @@ func (self *Manager) lastOffset(fileName string) *Offset {
 }
 
 func (self *Manager) ListFileNames() (res []string) {
-	for p := range self.m {
-		res = append(res, p)
+	seen := make(map[string]struct{})
+	for _, p := range self.m {
+		if _, ok := seen[p.Filename]; ok {
+			continue
+		}
+		seen[p.Filename] = struct{}{}
+		res = append(res, p.Filename)
+	}
+	return
+}
+
+func (self *Manager) ListFilePaths() (res []string) {
+	names := self.ListFileNames()
+	for _, name := range names {
+		res = append(res, path.Join(self.WorkDir, name))
 	}
 	return
 }
 
 // GetLogs reads log file(s) of @fileName for @lineCnt lines starting at @lineNo
 // note: lineCnt 较大时的跨文件处理
-func (self *Manager) GetLogs(fileName string, lineNo int, lineCnt int) (res []string, err error) {
+func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) {
 
-	o := self.firstOffset(fileName, lineNo)
+	o := self.firstOffset(lineNo)
 	if o == nil {
-		logging.Warn().Msgf("cannot find 1st offset for fileName: %s, lineNo: %d, lineCnt: %d", fileName, lineNo, lineCnt)
+		logging.Warn().Msgf("cannot find 1st offset for index: %s, lineNo: %d, lineCnt: %d", self.IndexFilename, lineNo, lineCnt)
 		return
 	}
 
@@ -122,7 +128,7 @@ func (self *Manager) GetLogs(fileName string, lineNo int, lineCnt int) (res []st
 		lineNo += len(res)
 		lineCnt -= len(res)
 
-		o := self.nextFileOffset(o)
+		o := self.nextFileOffset(o) // TODO: 可能修正思路?
 		if o == nil {
 			break
 		}
@@ -141,11 +147,11 @@ func (self *Manager) GetLogs(fileName string, lineNo int, lineCnt int) (res []st
 
 // GuessTotalCnt tries to get the total line count. It could not guarantee a precise count due to the decoupled
 // log-writing nature.
-func (self *Manager) GuessTotalCnt(fileName string) (int, error) {
+func (self *Manager) GuessTotalCnt() (int, error) {
 
-	o := self.lastOffset(fileName)
+	o := self.lastOffset()
 	if o == nil {
-		logging.Warn().Msgf("cannot find any offset for fileName: %s", fileName)
+		logging.Warn().Msgf("cannot find any offset for index: %s", self.IndexFilename)
 		return 0, nil
 	}
 
@@ -157,36 +163,23 @@ func (self *Manager) GuessTotalCnt(fileName string) (int, error) {
 	return o.LineNo + peek, nil
 }
 
-// nextFileOffset finds the next offset in the same file
+// nextFileOffset finds the next offset in a different file
 func (self *Manager) nextFileOffset(cur *Offset) *Offset {
 	if cur == nil {
 		return nil
 	}
-	offsets := self.m[cur.Filename]
 
 	var curIdx int
-	for idx, o := range offsets {
+	for idx, o := range self.m { // TODO: 可能改进效率
 		if o == cur {
 			curIdx = idx
 			break
 		}
 	}
-	for idx := curIdx + 1; idx < len(offsets); idx++ {
-		if offsets[idx].Filename != cur.Filename {
-			return offsets[idx]
+	for idx := curIdx + 1; idx < len(self.m); idx++ {
+		if self.m[idx].Filename != cur.Filename {
+			return self.m[idx]
 		}
 	}
 	return nil
-}
-
-func (self *Manager) ListLogFilePaths(fileName string) (res []string) {
-	seen := make(map[string]struct{})
-	for _, o := range self.m[fileName] {
-		if _, ok := seen[o.Filename]; ok {
-			continue
-		}
-		seen[o.Filename] = struct{}{}
-		res = append(res, path.Join(self.WorkDir, o.Filename))
-	}
-	return
 }
