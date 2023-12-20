@@ -3,7 +3,6 @@ module github.com/apulisai/sdk/go-utils
 go 1.16
 
 require (
-	github.com/BurntSushi/toml v1.3.2
 	github.com/Shopify/sarama v1.19.0
 	github.com/Shopify/toxiproxy v2.1.4+incompatible // indirect
 	github.com/aws/aws-sdk-go v1.33.12
@@ -29,5 +28,4 @@ require (
 	golang.org/x/sys v0.0.0-20220715151400-c0bba94af5f8 // indirect
 	google.golang.org/protobuf v1.23.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
-	gopkg.in/yaml.v2 v2.2.8
 )
