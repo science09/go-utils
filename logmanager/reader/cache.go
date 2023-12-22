@@ -2,6 +2,7 @@ package logs
 
 import (
 	"fmt"
+	"path"
 	"time"
 )
 
@@ -15,4 +16,17 @@ func getCacheKey(prefix string, identifier string) string {
 		return identifier
 	}
 	return fmt.Sprintf("%s_%s", prefix, identifier)
+}
+
+func (self *Manager) getCacheKey() string {
+	return path.Join(self.cachePrefix, self.getIndexFilepath())
+}
+
+func (self *Manager) tryUpdateCache(res []string, no int) {
+	if self.cache == nil {
+		return
+	}
+
+	key := self.getCacheKey()
+
 }
