@@ -17,8 +17,6 @@ const (
 
 	FilenameAppLog  = "app.log"
 	FilenameSelfLog = "log_rotate.log"
-
-	EveryLineCountToUpdateIndex = 512
 )
 
 type Parameter struct {
@@ -78,7 +76,7 @@ func Logrotate(param Parameter, reader io.Reader) {
 	UpdateIndex(indexFilename, rotater.GetFilepath(), 0, 0)
 
 	var lineCnt, offset int
-	inputs := bufio.NewScanner(reader)
+	var inputs = bufio.NewScanner(reader)
 	for inputs.Scan() {
 		line := inputs.Bytes()
 
@@ -96,18 +94,18 @@ func Logrotate(param Parameter, reader io.Reader) {
 			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 			lineCnt = 0
 			offset = 0
-		} else if lineCnt%EveryLineCountToUpdateIndex == 0 {
-			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 		}
 
 		if param.NewLineCallback != nil {
 			param.NewLineCallback()
 		}
 	}
+
 	UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 	if param.FinCallback != nil {
 		param.FinCallback()
 	}
+
 	logging.Info().Msgf("logrotate completed")
 }
 
