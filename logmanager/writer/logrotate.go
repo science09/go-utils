@@ -18,7 +18,7 @@ const (
 	FilenameAppLog  = "app.log"
 	FilenameSelfLog = "log_rotate.log"
 
-	EveryLineCountToUpdateIndex = 100
+	EveryLineCountToUpdateIndex = 512
 )
 
 type Parameter struct {
