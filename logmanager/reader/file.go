@@ -87,6 +87,11 @@ func PeekLineCnt(path string, offset int, bound int) (cnt int, err error) {
 	return
 }
 
+type FileLines struct {
+	Filepath string
+	Lines    []string
+}
+
 // ReadLines reads file at @filePath at @offset, at which offset should exist line @startedNo, and tries to return
 // @expectedCnt lines starting at @expectedNo at offset @startedAt.
 func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expectedCnt int) (

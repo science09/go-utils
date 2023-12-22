@@ -51,7 +51,7 @@ func (self *Manager) getIndexFilepath() string {
 
 // GetLogs reads log file(s) of @fileName for @lineCnt lines starting at @lineNo
 // note: lineCnt 较大时的跨文件处理
-func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res []string, err error) {
+func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res []FileLines, err error) {
 
 	o := self.firstOffset(lineNo)
 	if o == nil {
@@ -59,12 +59,22 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res [
 		return
 	}
 
-	startedOffset, res, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
+	var curLineCnt int
+
+	firstFilePath := path.Join(self.WorkDir, o.Filename)
+	startedOffset, lines, err := ReadLines(firstFilePath, o.Offset, o.LineNo, lineNo, lineCnt)
 	if err != nil {
 		return
 	}
+	if len(lines) > 0 {
+		curLineCnt += len(lines)
+		res = append(res, FileLines{
+			Filepath: firstFilePath,
+			Lines:    lines,
+		})
+	}
 
-	for len(res) < lineCnt { // if lines in @res is not enough
+	for curLineCnt < lineCnt { // if lines in @res is not enough
 
 		lineNo += len(res)
 		lineCnt -= len(res)
@@ -76,7 +86,8 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res [
 
 		var curRes []string
 		var curResOffset *int
-		curResOffset, curRes, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
+		var curFilepath = path.Join(self.WorkDir, o.Filename)
+		curResOffset, curRes, err = ReadLines(curFilepath, o.Offset, o.LineNo, lineNo, lineCnt)
 		if err != nil {
 			return
 		}
@@ -84,7 +95,14 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res [
 			startedOffset = curResOffset
 		}
 
-		res = append(res, curRes...)
+		// ending loop
+		if len(curRes) > 0 {
+			curLineCnt += len(curRes)
+			res = append(res, FileLines{
+				Filepath: curFilepath,
+				Lines:    curRes,
+			})
+		}
 	}
 
 	return
