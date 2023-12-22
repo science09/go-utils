@@ -75,9 +75,9 @@ func Logrotate(param Parameter, reader io.Reader) {
 	if warn != nil {
 		logging.Warn().Msgf("first writing error: %+v", warn)
 	}
-	UpdateIndex(indexFilename, rotater.GetFilepath(), 0)
+	UpdateIndex(indexFilename, rotater.GetFilepath(), 0, 0)
 
-	lineCnt := 0
+	var lineCnt, offset int
 	inputs := bufio.NewScanner(reader)
 	for inputs.Scan() {
 		line := inputs.Bytes()
@@ -91,19 +91,20 @@ func Logrotate(param Parameter, reader io.Reader) {
 		}
 
 		lineCnt++
+		offset += len(line) + 1
 		if rotated {
-			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt)
+			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 			lineCnt = 0
+			offset = 0
 		} else if lineCnt%EveryLineCountToUpdateIndex == 0 {
-			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt)
+			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 		}
 
 		if param.NewLineCallback != nil {
 			param.NewLineCallback()
 		}
 	}
-
-	UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt)
+	UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
 	if param.FinCallback != nil {
 		param.FinCallback()
 	}
@@ -125,21 +126,23 @@ func prepareIndex(indexFilename string) (err error) {
 	return
 }
 
-func UpdateIndex(indexFilename, filename string, cnt int) {
+func UpdateIndex(indexFilename, filename string, cnt int, offset int) {
 	p := path.Join(DirLog, indexFilename)
-	warn := UpdateIndexE(p, filename, cnt)
+	warn := UpdateIndexE(p, filename, cnt, offset)
 	if warn != nil {
-		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, fin: %v, cnt: %d", warn, filename, cnt)
+		logging.Warn().Msgf("UpdateIndexE error: %+v, filename: %s, fin: %v, cnt: %d, offset: %d",
+			warn, filename, cnt, offset)
 	}
 }
 
-func UpdateIndexE(indexPath, logFilepath string, cnt int) (err error) {
+func UpdateIndexE(indexPath, logFilepath string, cnt int, offset int) (err error) {
 	filename := strings.TrimPrefix(logFilepath, DirLog)
 	filename = strings.TrimPrefix(filename, "/")
 	return AppendOffset(indexPath, Offsets{
 		{
 			Filename: filename,
-			LineCnt:  cnt,
+			LineNo:   cnt,
+			Offset:   offset,
 		},
 	})
 }

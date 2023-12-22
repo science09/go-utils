@@ -8,7 +8,8 @@ import (
 
 type Offset struct {
 	Filename string `csv:"filename"`
-	LineCnt  int    `csv:"lineCnt"`
+	LineNo   int    `csv:"lineNo"`
+	Offset   int    `csv:"offset"`
 }
 
 type Offsets []*Offset
