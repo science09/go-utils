@@ -51,7 +51,7 @@ func (self *Manager) getIndexFilepath() string {
 
 // GetLogs reads log file(s) of @fileName for @lineCnt lines starting at @lineNo
 // note: lineCnt 较大时的跨文件处理
-func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) {
+func (self *Manager) GetLogs(lineNo int, lineCnt int) (startedOffset *int, res []string, err error) {
 
 	o := self.firstOffset(lineNo)
 	if o == nil {
@@ -59,7 +59,7 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) 
 		return
 	}
 
-	res, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
+	startedOffset, res, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
 	if err != nil {
 		return
 	}
@@ -75,9 +75,13 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) 
 		}
 
 		var curRes []string
-		curRes, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
+		var curResOffset *int
+		curResOffset, curRes, err = ReadLines(path.Join(self.WorkDir, o.Filename), o.Offset, o.LineNo, lineNo, lineCnt)
 		if err != nil {
 			return
+		}
+		if startedOffset == nil {
+			startedOffset = curResOffset
 		}
 
 		res = append(res, curRes...)

@@ -88,8 +88,9 @@ func PeekLineCnt(path string, offset int, bound int) (cnt int, err error) {
 }
 
 // ReadLines reads file at @filePath at @offset, at which offset should exist line @startedNo, and tries to return
-// @expectedCnt lines starting at @expectedNo.
-func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expectedCnt int) (res []string, err error) {
+// @expectedCnt lines starting at @expectedNo at offset @startedAt.
+func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expectedCnt int) (
+	startedAt *int, res []string, err error) {
 
 	fin, err := os.Open(filePath)
 	if err != nil {
@@ -117,6 +118,7 @@ func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expec
 	}
 
 	cntLineCnt := startedNo
+	curOffset := newOffset
 	fd := bufio.NewReader(fin)
 	for {
 		var log string
@@ -130,11 +132,16 @@ func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expec
 		}
 
 		if cntLineCnt >= expectedNo {
+			if startedAt == nil {
+				var curOffset = int(curOffset)
+				startedAt = &curOffset
+			}
 			res = append(res, log)
 			if len(res) >= expectedCnt {
 				return
 			}
 		}
+		curOffset += int64(len(log))
 		cntLineCnt++
 	}
 
