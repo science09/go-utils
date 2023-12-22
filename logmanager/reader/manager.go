@@ -12,10 +12,7 @@ package logs
 
 import (
 	"github.com/apulisai/sdk/go-utils/logging"
-	"github.com/gocarina/gocsv"
-	"github.com/pkg/errors"
 	"path"
-	"time"
 )
 
 const (
@@ -36,65 +33,20 @@ type Manager struct {
 	WorkDir       string
 	IndexFilename string
 
-	cache Cacher
-	cm    Offsets
-
-	cachePrefix   string
-	cacheDuration time.Duration
+	cm Offsets
 }
 
-func NewReader(workDir string, indexFilename string, cacher Cacher) (m *Manager, err error) {
+func NewReader(workDir string, indexFilename string, cm Offsets) (m *Manager) {
 	m = &Manager{
 		WorkDir:       path.Clean(workDir),
 		IndexFilename: indexFilename,
-
-		cache:         cacher,
-		cachePrefix:   "logrotate",
-		cacheDuration: time.Hour,
+		cm:            cm,
 	}
-	err = m.init()
 	return
 }
 
 func (self *Manager) getIndexFilepath() string {
 	return path.Join(self.WorkDir, self.IndexFilename)
-}
-
-func (self *Manager) init() (err error) {
-
-	if self.cache != nil {
-		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
-		iCached, ok := self.cache.Get(key)
-		if ok {
-			cached, ok := iCached.(Offsets)
-			if ok {
-				self.cm = cached
-				return
-			} else {
-				logging.Warn().Msgf("Cannot convert interface{} into Offsets")
-			}
-		}
-	}
-
-	content, err := ReadAll(path.Join(self.WorkDir, self.IndexFilename))
-	if err != nil {
-		return
-	}
-
-	var offsets Offsets
-	if err = gocsv.UnmarshalBytes(content, &offsets); err != nil {
-		err = errors.Wrapf(err, "IndexFilename: %s", self.IndexFilename)
-		return
-	}
-
-	//logging.Debug().Interface("offsets", offsets).Send()
-	if self.cache != nil {
-		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
-		self.cache.Set(key, offsets, self.cacheDuration)
-	}
-
-	self.cm = offsets
-	return
 }
 
 // ListFilePaths currently imposes a real read on the index file

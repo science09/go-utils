@@ -1,5 +1,26 @@
 package logs
 
+import (
+	"github.com/gocarina/gocsv"
+	"github.com/pkg/errors"
+)
+
+func ReadFromFile(indexPath string) (offsets Offsets, err error) {
+
+	content, err := ReadAll(indexPath)
+	if err != nil {
+		return
+	}
+
+	if err = gocsv.UnmarshalBytes(content, &offsets); err != nil {
+		err = errors.Wrapf(err, "indexPath: %s", indexPath)
+		return
+	}
+
+	//logging.Debug().Interface("offsets", offsets).Send()
+	return
+}
+
 func (self *Manager) firstOffset(lineNo int) (firstOffset *Offset) {
 	// note: 可优化为二分查找
 	for _, o := range self.cm {
