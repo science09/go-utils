@@ -37,14 +37,16 @@ type Manager struct {
 	WorkDir       string
 	IndexFilename string
 
-	m Offsets
+	cache Cacher
+	m     Offsets
 }
 
-func NewReader(workDir string, indexFilename string) (m *Manager, err error) {
+func NewReader(workDir string, indexFilename string, cacher Cacher) (m *Manager, err error) {
 	m = &Manager{
 		WorkDir:       path.Clean(workDir),
 		IndexFilename: indexFilename,
 		m:             nil,
+		cache:         cacher,
 	}
 	err = m.init()
 	return
