@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/ioutil"
 	"os"
+	"path"
 )
 
 // ReadAll reads index file while guarding against partial read by discarding content after the sentinel byte
@@ -169,6 +170,21 @@ func ListLogFileNames(indexPath string) (res []string, err error) {
 		}
 		seen[p.Filename] = struct{}{}
 		res = append(res, p.Filename)
+	}
+
+	return
+}
+
+// ListFilePaths currently imposes a real read on the index file
+func ListFilePaths(indexPath string) (res []string, err error) {
+	names, err := ListLogFileNames(indexPath)
+	if err != nil {
+		return
+	}
+
+	d := path.Dir(indexPath)
+	for _, name := range names {
+		res = append(res, path.Join(d, name))
 	}
 
 	return

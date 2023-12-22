@@ -49,20 +49,6 @@ func (self *Manager) getIndexFilepath() string {
 	return path.Join(self.WorkDir, self.IndexFilename)
 }
 
-// ListFilePaths currently imposes a real read on the index file
-func (self *Manager) ListFilePaths() (res []string, err error) {
-	names, err := ListLogFileNames(self.getIndexFilepath())
-	if err != nil {
-		return
-	}
-
-	for _, name := range names {
-		res = append(res, path.Join(self.WorkDir, name))
-	}
-
-	return
-}
-
 // GetLogs reads log file(s) of @fileName for @lineCnt lines starting at @lineNo
 // note: lineCnt 较大时的跨文件处理
 func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) {
