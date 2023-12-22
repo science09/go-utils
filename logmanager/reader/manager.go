@@ -63,7 +63,7 @@ func (self *Manager) getIndexFilepath() string {
 func (self *Manager) init() (err error) {
 
 	if self.cache != nil {
-		key := self.getCacheKey()
+		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
 		iCached, ok := self.cache.Get(key)
 		if ok {
 			cached, ok := iCached.(Offsets)
@@ -89,8 +89,8 @@ func (self *Manager) init() (err error) {
 
 	//logging.Debug().Interface("offsets", offsets).Send()
 	if self.cache != nil {
-		key := self.getCacheKey()
-		self.setCache(offsets)
+		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
+		self.cache.Set(key, offsets, self.cacheDuration)
 	}
 
 	self.cm = offsets
@@ -126,8 +126,6 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) 
 		return
 	}
 
-	self.tryUpdateCache(res, lineNo)
-
 	for len(res) < lineCnt { // if lines in @res is not enough
 
 		lineNo += len(res)
@@ -143,8 +141,6 @@ func (self *Manager) GetLogs(lineNo int, lineCnt int) (res []string, err error) 
 		if err != nil {
 			return
 		}
-
-		self.tryUpdateCache(curRes, lineNo)
 
 		res = append(res, curRes...)
 	}
@@ -168,9 +164,4 @@ func (self *Manager) GuessTotalCnt() (int, error) {
 	}
 
 	return o.LineNo + peek, nil
-}
-
-func (self *Manager) setCache(offsets Offsets) {
-	self.cache.Set(key, offsets, self.cacheDuration)
-
 }
