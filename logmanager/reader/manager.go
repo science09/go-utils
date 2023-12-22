@@ -15,6 +15,7 @@ import (
 	"github.com/gocarina/gocsv"
 	"github.com/pkg/errors"
 	"path"
+	"time"
 )
 
 const (
@@ -31,28 +32,49 @@ type Offset struct {
 
 type Offsets []*Offset
 
-type offsetMap map[string]Offsets
-
 type Manager struct {
 	WorkDir       string
 	IndexFilename string
 
 	cache Cacher
-	m     Offsets
+	cm    Offsets
+
+	cachePrefix   string
+	cacheDuration time.Duration
 }
 
 func NewReader(workDir string, indexFilename string, cacher Cacher) (m *Manager, err error) {
 	m = &Manager{
 		WorkDir:       path.Clean(workDir),
 		IndexFilename: indexFilename,
-		m:             nil,
+
 		cache:         cacher,
+		cachePrefix:   "logrotate",
+		cacheDuration: time.Hour,
 	}
 	err = m.init()
 	return
 }
 
+func (self *Manager) getIndexFilepath() string {
+	return path.Join(self.WorkDir, self.IndexFilename)
+}
+
 func (self *Manager) init() (err error) {
+
+	if self.cache != nil {
+		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
+		iCached, ok := self.cache.Get(key)
+		if ok {
+			cached, ok := iCached.(Offsets)
+			if ok {
+				self.cm = cached
+				return
+			} else {
+				logging.Warn().Msgf("Cannot convert interface{} into Offsets")
+			}
+		}
+	}
 
 	content, err := ReadAll(path.Join(self.WorkDir, self.IndexFilename))
 	if err != nil {
@@ -66,47 +88,26 @@ func (self *Manager) init() (err error) {
 	}
 
 	//logging.Debug().Interface("offsets", offsets).Send()
-	self.m = offsets
+	if self.cache != nil {
+		key := getCacheKey(self.cachePrefix, self.getIndexFilepath())
+		self.cache.Set(key, offsets, self.cacheDuration)
+	}
+
+	self.cm = offsets
 	return
 }
 
-func (self *Manager) firstOffset(lineNo int) (firstOffset *Offset) {
-	// note: 暂时没有优化性能的必要
-	for _, o := range self.m {
-		if o.LineNo <= lineNo {
-			firstOffset = o
-		} else {
-			break
-		}
+// ListFilePaths currently imposes a real read on the index file
+func (self *Manager) ListFilePaths() (res []string, err error) {
+	names, err := ListLogFileNames(self.getIndexFilepath())
+	if err != nil {
+		return
 	}
-	return
-}
 
-func (self *Manager) lastOffset() *Offset {
-	ofs := self.m
-	if length := len(ofs); length > 0 {
-		return ofs[length-1]
-	}
-	return nil
-}
-
-func (self *Manager) ListFileNames() (res []string) {
-	seen := make(map[string]struct{})
-	for _, p := range self.m {
-		if _, ok := seen[p.Filename]; ok {
-			continue
-		}
-		seen[p.Filename] = struct{}{}
-		res = append(res, p.Filename)
-	}
-	return
-}
-
-func (self *Manager) ListFilePaths() (res []string) {
-	names := self.ListFileNames()
 	for _, name := range names {
 		res = append(res, path.Join(self.WorkDir, name))
 	}
+
 	return
 }
 
@@ -163,25 +164,4 @@ func (self *Manager) GuessTotalCnt() (int, error) {
 	}
 
 	return o.LineNo + peek, nil
-}
-
-// nextFileOffset finds the next offset in a different file
-func (self *Manager) nextFileOffset(cur *Offset) *Offset {
-	if cur == nil {
-		return nil
-	}
-
-	var curIdx int
-	for idx, o := range self.m { // TODO: 可能改进效率
-		if o == cur {
-			curIdx = idx
-			break
-		}
-	}
-	for idx := curIdx + 1; idx < len(self.m); idx++ {
-		if self.m[idx].Filename != cur.Filename {
-			return self.m[idx]
-		}
-	}
-	return nil
 }

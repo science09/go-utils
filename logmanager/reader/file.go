@@ -3,6 +3,7 @@ package logs
 import (
 	"bufio"
 	"github.com/apulisai/sdk/go-utils/logging"
+	"github.com/gocarina/gocsv"
 	"github.com/pkg/errors"
 	"io"
 	"io/ioutil"
@@ -134,6 +135,40 @@ func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expec
 			}
 		}
 		cntLineCnt++
+	}
+
+	return
+}
+
+func ReadIndexFile(indexPath string) (offsets Offsets, err error) {
+
+	content, err := ReadAll(indexPath)
+	if err != nil {
+		return
+	}
+
+	if err = gocsv.UnmarshalBytes(content, &offsets); err != nil {
+		err = errors.Wrapf(err, "indexPath: %s", indexPath)
+		return
+	}
+
+	return
+}
+
+func ListLogFileNames(indexPath string) (res []string, err error) {
+
+	offsets, err := ReadIndexFile(indexPath)
+	if err != nil {
+		return
+	}
+
+	seen := make(map[string]struct{})
+	for _, p := range offsets {
+		if _, ok := seen[p.Filename]; ok {
+			continue
+		}
+		seen[p.Filename] = struct{}{}
+		res = append(res, p.Filename)
 	}
 
 	return
