@@ -11,12 +11,14 @@ import (
 	"path"
 )
 
-// ReadAll reads index file while guarding against partial read by discarding content after the sentinel byte
+// ReadAll reads index file while guarding against partial read by discarding content after the sentinel byte.
+// In case the file does not exist, it will return emtpy []byte and report no error.
 func ReadAll(path string) (content []byte, err error) {
 
 	fin, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			err = nil
 			return
 		}
 		err = errors.Wrapf(err, "path: %s", path)
@@ -51,6 +53,7 @@ func PeekLineCnt(path string, offset int, bound int) (cnt int, err error) {
 	fin, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			// TODO: set err to nil?
 			return
 		}
 		err = errors.Wrapf(err, "path: %s", path)
@@ -92,7 +95,7 @@ type FileLines struct {
 	Lines    []string
 }
 
-// ReadLines reads file at @filePath at @offset, at which offset should exist line @startedNo, and tries to return
+// ReadLines reads log file at @filePath at @offset, at which offset should exist line @startedNo, and tries to return
 // @expectedCnt lines starting at @expectedNo at offset @startedAt.
 func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expectedCnt int) (
 	startedAt *int, res []string, err error) {
@@ -100,6 +103,7 @@ func ReadLines(filePath string, offset int, startedNo int, expectedNo int, expec
 	fin, err := os.Open(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
+			err = nil // log file might be removed by rotation
 			return
 		}
 		err = errors.Wrapf(err, "filePath: %s", filePath)

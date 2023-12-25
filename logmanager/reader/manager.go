@@ -2,7 +2,6 @@
 
 1. index 文件
 - 要有首条记录, 不然不知道文件名
-- 要有 fin 信号
 
 note:
 1. When opening a file, keep in mind that the file might have already been deleted by log rotation.
