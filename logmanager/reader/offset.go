@@ -12,6 +12,10 @@ func ReadFromFile(indexPath string) (offsets Offsets, err error) {
 		return
 	}
 
+	if len(content) == 0 {
+		return // otherwise, gocsv.UnmarshalBytes will error
+	}
+
 	if err = gocsv.UnmarshalBytes(content, &offsets); err != nil {
 		err = errors.Wrapf(err, "indexPath: %s", indexPath)
 		return
