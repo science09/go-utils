@@ -81,6 +81,7 @@ func Logrotate(param Parameter, reader io.Reader) {
 	var inputs = bufio.NewScanner(reader)
 	inputs.Split(bufio.ScanBytes)
 	var buf []rune
+	var last rune
 	for inputs.Scan() {
 		runes := inputs.Text()
 		for _, r := range runes {
@@ -88,8 +89,18 @@ func Logrotate(param Parameter, reader io.Reader) {
 				handleNewLine(param, rotater, indexFilename, []byte(string(buf)), &lineCnt, &offset)
 				buf = buf[0:0]
 			} else {
-				buf = append(buf, r)
+				if r == '\n' {
+					if last == '\r' {
+						// nothing
+					} else {
+						handleNewLine(param, rotater, indexFilename, []byte(string(buf)), &lineCnt, &offset)
+						buf = buf[0:0]
+					}
+				} else {
+					buf = append(buf, r)
+				}
 			}
+			last = r
 		}
 	}
 	if len(buf) > 0 {
