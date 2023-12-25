@@ -79,28 +79,21 @@ func Logrotate(param Parameter, reader io.Reader) {
 
 	var lineCnt, offset int
 	var inputs = bufio.NewScanner(reader)
+	inputs.Split(bufio.ScanBytes)
+	var buf []rune
 	for inputs.Scan() {
-		line := inputs.Bytes()
-
-		fmt.Printf("%s\n", line) // pass on the log content
-
-		rotated, _, warn := rotater.WriteEx(append(line, '\n'))
-		if warn != nil {
-			logging.Warn().Msgf("Write(\"%s\") error: %+v", line, warn)
-			continue
+		runes := inputs.Text()
+		for _, r := range runes {
+			if r == '\r' {
+				handleNewLine(param, rotater, indexFilename, []byte(string(buf)), &lineCnt, &offset)
+				buf = buf[0:0]
+			} else {
+				buf = append(buf, r)
+			}
 		}
-
-		lineCnt++
-		offset += len(line) + 1
-		if rotated {
-			UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
-			lineCnt = 0
-			offset = 0
-		}
-
-		if param.NewLineCallback != nil {
-			param.NewLineCallback()
-		}
+	}
+	if len(buf) > 0 {
+		handleNewLine(param, rotater, indexFilename, []byte(string(buf)), &lineCnt, &offset)
 	}
 
 	UpdateIndex(indexFilename, rotater.GetFilepath(), lineCnt, offset)
@@ -109,6 +102,31 @@ func Logrotate(param Parameter, reader io.Reader) {
 	}
 
 	logging.Info().Msgf("logrotate completed")
+}
+
+func handleNewLine(
+	param Parameter, rotater *logrotate.Logger, indexFilename string, line []byte,
+	lineCnt *int, offset *int) {
+
+	fmt.Printf("%s\n", line) // pass on the log content
+
+	rotated, _, warn := rotater.WriteEx(append(line, '\n')) // TODO: check here
+	if warn != nil {
+		logging.Warn().Msgf("Write(\"%s\") error: %+v", line, warn)
+		return
+	}
+
+	*lineCnt++
+	*offset += len(line) + 1
+	if rotated {
+		UpdateIndex(indexFilename, rotater.GetFilepath(), *lineCnt, *offset)
+		*lineCnt = 0
+		*offset = 0
+	}
+
+	if param.NewLineCallback != nil {
+		param.NewLineCallback()
+	}
 }
 
 func prepareIndex(indexFilename string) (err error) {
