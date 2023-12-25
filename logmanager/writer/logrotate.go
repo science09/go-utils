@@ -57,10 +57,12 @@ func Logrotate(param Parameter, reader io.Reader) {
 		Compress:   param.Compress,
 	}
 	defer func() {
+		logging.Warn().Msgf("going to Close()")
 		warn := rotater.Close()
 		if warn != nil {
 			logging.Warn().Msgf("Close() error: %+v", warn)
 		}
+		logging.Warn().Msgf("Close() finished")
 	}()
 
 	indexFilename := getIndexFilename(param.PodName)
