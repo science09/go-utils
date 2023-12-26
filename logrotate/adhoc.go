@@ -106,6 +106,11 @@ func (l *Logger) WriteEx(p []byte) (rotated bool, n int, err error) {
 	n, err = l.file.Write(p)
 	l.size += int64(n)
 
+	warn := l.file.Sync()
+	if warn != nil {
+		fmt.Printf("l.file.Sync error: %s, l.file.Name(): %s", warn, l.file.Name())
+	}
+
 	return
 }
 
