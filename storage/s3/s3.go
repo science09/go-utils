@@ -994,3 +994,27 @@ func (s *MethodBackendS3) autoCreateBucket(bucket string) error {
 	}
 	return nil
 }
+
+func (s *MethodBackendS3) GenerateFileUrl(dst string) (string, error) {
+	bucket, err := s.getBucket(dst)
+	if err != nil {
+		return "", err
+	}
+
+	key, err := s.getObject(dst)
+	if err != nil {
+		return "", err
+	}
+
+	req, _ := s.Client.GetObjectRequest(&s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(key),
+	})
+
+	urlStr, err := req.Presign(7 * 24 * time.Hour)
+	if err != nil {
+		return "", err
+	}
+
+	return urlStr, nil
+}

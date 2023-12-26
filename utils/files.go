@@ -4,16 +4,24 @@ import (
 	"fmt"
 	"github.com/apulisai/sdk/go-utils/logging"
 	"io/ioutil"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type FileObject struct {
-	Subpath string        `json:"subpath"` //文件的相对路径  包含文件名
-	Name    string        `json:"name"`    //文件名
-	IsDir   bool          `json:"isDir"`   //是否文件夹
-	Child   []*FileObject `json:"child"`   //子文件 或 文件夹
-	Size    int64         `json:"size"`
+	Subpath    string        `json:"subpath"` //文件的相对路径  包含文件名
+	Name       string        `json:"name"`    //文件名
+	IsDir      bool          `json:"isDir"`   //是否文件夹
+	Child      []*FileObject `json:"child"`   //子文件 或 文件夹
+	Size       int64         `json:"size"`
+	HumanSize  string        `json:"humanSize"` //人类友好的单位
+	Extension  string        `json:"extension"`
+	ModTime    time.Time     `json:"modified"`
+	Mode       os.FileMode   `json:"mode"`
+	UpdateTime int64         `json:"updateTime"`
+	IsSymlink  bool          `json:"isSymlink"`
 }
 
 func (receiver *FileObject) SourceFullPath(sourceRootPath string) string {
@@ -45,22 +53,42 @@ func (receiver *FileObject) ReadChild(sourceRootPath string) error {
 		subpath := filepath.Join(receiver.Subpath, name)
 		child.Subpath = subpath
 		child.Name = file.Name()
-		child.Size = file.Size()
+		child.ModTime = file.ModTime()
+		child.Mode = file.Mode()
+		child.UpdateTime = child.ModTime.UnixMilli()
+		child.Extension = filepath.Ext(name)
+		child.IsSymlink = IsSymlink(file.Mode())
 		if file.IsDir() {
 			child.IsDir = true
 			err = child.ReadChild(sourceRootPath)
 			if err != nil {
 				return err
 			}
+		} else {
+			child.Size = file.Size()
+			child.HumanSize = humanSize(file.Size())
 		}
+		receiver.Size = receiver.Size + child.Size
 		children = append(children, child)
 	}
+	receiver.HumanSize = humanSize(receiver.Size)
 	receiver.Child = children
 	return nil
 }
+func (receiver *FileObject) Resize() {
+	if receiver.IsDir {
+		var s int64
+		for _, item := range receiver.Child {
+			item.Resize()
+			s = s + item.Size
+		}
+		receiver.Size = s
+	}
+	receiver.HumanSize = humanSize(receiver.Size)
+}
 
-//如果没有child 并且是文件夹,则直接copy整个文件夹
-//如果有child,则遍历子文件
+// 如果没有child 并且是文件夹,则直接copy整个文件夹
+// 如果有child,则遍历子文件
 func (receiver *FileObject) CopySelf(sourceRootPath string, targetRootPath string) error {
 	sourcePath := receiver.SourceFullPath(sourceRootPath)
 	targertPath := receiver.TargetFullPath(targetRootPath)

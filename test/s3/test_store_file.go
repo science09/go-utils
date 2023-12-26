@@ -18,9 +18,12 @@ import (
 // PASS
 // ./test_store_file -accesskey=???????????? -secretkey=???????????? -endpoint=http://host:port
 func main() {
-	var accessKey = flag.String("accesskey", "", "access key")
-	var secretKey = flag.String("secretkey", "", "secret key")
-	var endpoint = flag.String("endpoint", "", "endpoint")
+	//var accessKey = flag.String("accesskey", "", "access key")
+	//var secretKey = flag.String("secretkey", "", "secret key")
+	//var endpoint = flag.String("endpoint", "", "endpoint")
+	var accessKey = "YUI7DMOTJX9W0XWSITIG"
+	var secretKey = "hpWaOsRb14AfzO8bYQX1VAhkmnPKsM4hiY0SgQEH"
+	var endpoint = "obs.cn-south-1.myhuaweicloud.com"
 	flag.Parse()
 
 	s, err := storage.New("S3")
@@ -32,16 +35,17 @@ func main() {
 	err = s.Handler.Init(comm.HandlerCfg{
 		Debug: false,
 		S3Conf: comm.S3Conf{
-			AccessKey: *accessKey,
-			SecretKey: *secretKey,
-			Endpoint:  *endpoint,
+			AccessKey: accessKey,
+			SecretKey: secretKey,
+			Endpoint:  endpoint,
 		},
 	})
 	if err != nil {
 		fmt.Printf("init failed, err = %v\n", err)
 		return
 	}
-	err = s.Handler.StoreFile("/Users/someonelikeyou/Desktop/test_1.csv", "S3://test-bucket-1/b/1.md", 0644)
+	err = s.Handler.StoreFile("/mnt/d/aaaa.zip", "S3://kong-test/test/aaaa1.zip", 0644)
+	//err = s.Handler.StoreFile("/mnt/d/test.tar", "S3://kong-test/test/test.tar", 0644)
 	if err != nil {
 		panic(err)
 	}

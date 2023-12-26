@@ -77,13 +77,12 @@ func CopyFile(src, dst string) error {
 		logging.Error(err).Str("dst", dst).Send()
 		return err
 	}
-	defer destination.Close()
-
-	if err != nil {
-		panic(err)
-	}
+	defer func() {
+		destination.Close()
+	}()
 
 	buf := make([]byte, BUFFERSIZE)
+
 	for {
 		n, err := source.Read(buf)
 		if err != nil && err != io.EOF {
@@ -94,13 +93,18 @@ func CopyFile(src, dst string) error {
 			break
 		}
 
-		if _, err := destination.Write(buf[:n]); err != nil {
+		if _, err = destination.Write(buf[:n]); err != nil {
 			logging.Error(err).Send()
 			return err
 		}
 	}
-	logging.Debug().Str("src",src).Str("dst",dst).Msg("copy file success")
-	return err
+	sf, err := os.Stat(src)
+	if err == nil { //给原文件相同的权限
+		os.Chmod(dst, sf.Mode())
+	} else {
+		logging.Error(err).Send()
+	}
+	return nil
 }
 
 func BoolToInt(b bool) int8 {

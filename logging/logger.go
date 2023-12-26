@@ -64,7 +64,7 @@ func Fatal() *zerolog.Event {
 	return logger.Fatal().Str("time", Timer()).Str(trace, GetGoroutineId()).Str("caller", caller(filePrefixSkip))
 }
 
-//后续接入了链路追踪，可以从ctx里面取出来
+// 后续接入了链路追踪，可以从ctx里面取出来
 func GetGoroutineId() string {
 	goroutineId := strconv.FormatUint(GetGID(), 10)
 	return goroutineId

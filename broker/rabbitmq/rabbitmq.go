@@ -12,9 +12,12 @@ package rabbitmq
 import (
 	"context"
 	"errors"
-	"github.com/apulisai/sdk/go-utils/broker"
+	"fmt"
 	"sync"
 	"time"
+
+	"github.com/apulisai/sdk/go-utils/broker"
+	"github.com/apulisai/sdk/go-utils/logging"
 
 	"github.com/streadway/amqp"
 )
@@ -98,19 +101,20 @@ func (s *subscriber) resubscribe() {
 			return
 		}
 
-		select {
-		//check shutdown case
-		case <-s.r.conn.close:
-			//yep, its shutdown case
-			return
-			//wait until we reconect to rabbit
-		case <-s.r.conn.waitConnection:
-		}
+		//select {
+		////check shutdown case
+		//case <-s.r.conn.close:
+		//	//yep, its shutdown case
+		//	return
+		//	//wait until we reconect to rabbit
+		//case <-s.r.conn.waitConnection:
+		//}
 
 		// it may crash (panic) in case of Consume without connection, so recheck it
 		s.r.mtx.Lock()
 		if !s.r.conn.connected {
 			s.r.mtx.Unlock()
+			time.Sleep(1 * time.Second) //每隔1秒检测一次
 			continue
 		}
 
@@ -138,11 +142,33 @@ func (s *subscriber) resubscribe() {
 			reSubscribeDelay *= expFactor
 			continue
 		}
-		for d := range sub {
-			s.r.wg.Add(1)
-			s.fn(d)
-			s.r.wg.Done()
-		}
+		go func() {
+			for {
+				select {
+				case d, ok := <-sub:
+					if ok {
+						s.r.wg.Add(1)
+						s.fn(d)
+						s.r.wg.Done()
+					} else {
+						logging.Warn().Interface("channel.ok", ok).Send()
+						return
+					}
+				case _, ok := <-s.r.conn.notifyClose:
+					logging.Debug().Interface("channel.ok", ok).Msg("notifyClose finish consum")
+					return
+				}
+			}
+		}()
+		<-s.r.conn.reSub
+		logging.Debug().Msg("notifyClose go re sub")
+		//ch = nil
+		//sub = nil
+		//for d := range sub {
+		//	s.r.wg.Add(1)
+		//	s.fn(d)
+		//	s.r.wg.Done()
+		//}
 	}
 }
 
@@ -258,6 +284,10 @@ func (r *rbroker) String() string {
 	return "rabbitmq"
 }
 
+func (r *rbroker) IsClosed() bool {
+	return r.conn.Channel.connection.IsClosed() && r.conn.ExchangeChannel.connection.IsClosed()
+}
+
 func (r *rbroker) Address() string {
 	if len(r.addrs) > 0 {
 		return r.addrs[0]
@@ -275,6 +305,7 @@ func (r *rbroker) Init(opts ...broker.Option) error {
 
 func (r *rbroker) Connect() error {
 	if r.conn == nil {
+		fmt.Println("start connect===================")
 		r.conn = newRabbitMQConn(r.getExchange(), r.opts.Addrs, r.getPrefetchCount(), r.getPrefetchGlobal())
 	}
 
@@ -302,7 +333,6 @@ func NewBroker(opts ...broker.Option) broker.Broker {
 	options := broker.Options{
 		Context: context.Background(),
 	}
-
 	for _, o := range opts {
 		o(&options)
 	}
@@ -317,14 +347,17 @@ func (r *rbroker) getExchange() Exchange {
 	ex := DefaultExchange
 
 	if e, ok := r.opts.Context.Value(exchangeKey{}).(string); ok {
+		fmt.Println("getExchange e================", e)
 		ex.Name = e
 	}
 
 	if d, ok := r.opts.Context.Value(durableExchange{}).(bool); ok {
+		fmt.Println("getExchange d================", d)
 		ex.Durable = d
 	}
 
 	if t, ok := r.opts.Context.Value(exchangeKind{}).(string); ok {
+		fmt.Println("getExchange t================", t)
 		ex.Kind = t
 	}
 
